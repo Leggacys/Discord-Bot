@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import discord
 
+from commands.overall_gaming.intervals import build_play_intervals
 from database.repositories.game_session_repository import (
     get_sessions_between,
 )
@@ -22,6 +23,8 @@ def format_duration(seconds: int | float) -> str:
 
 def build_summary(
     rows,
+    start: datetime,
+    end: datetime,
 ) -> tuple[list[str], int]:
     totals = defaultdict(int)
     total_seconds = 0
@@ -30,22 +33,21 @@ def build_summary(
         timezone.utc
     )
 
-    for row in rows:
-        if row.duration_seconds is not None:
-            seconds = row.duration_seconds
-        else:
-            seconds = int(
-                (
-                    now
-                    - row.started_at
-                ).total_seconds()
-            )
-
-        if seconds <= 0:
-            continue
+    for interval in build_play_intervals(
+        rows,
+        start,
+        end,
+        now,
+    ):
+        seconds = int(
+            (
+                interval["end"]
+                - interval["start"]
+            ).total_seconds()
+        )
 
         totals[
-            row.game_name
+            interval["game_name"]
         ] += seconds
 
         total_seconds += seconds
@@ -101,7 +103,9 @@ async def handle_today(
         return
 
     lines, total = build_summary(
-        rows
+        rows,
+        start,
+        end,
     )
 
     if total <= 0:

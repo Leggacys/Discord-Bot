@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import asyncio
 import discord
 
+from commands.overall_gaming.intervals import build_play_intervals
 from commands.overall_gaming.today import format_duration
 from database.repositories.game_session_repository import (
     get_all_sessions_between,
@@ -116,28 +117,19 @@ async def handle_top(
         lambda: defaultdict(float)
     )
 
-    for session in rows:
-        session_start = max(
-            session.started_at,
-            start,
-        )
-
-        session_end = min(
-            session.ended_at or now,
-            end,
-            now,
-        )
-
+    for interval in build_play_intervals(
+        rows,
+        start,
+        end,
+        now,
+    ):
         duration = (
-            session_end
-            - session_start
+            interval["end"]
+            - interval["start"]
         ).total_seconds()
 
-        if duration <= 0:
-            continue
-
         user_id = (
-            session.discord_user_id
+            interval["discord_user_id"]
         )
 
         user_totals[
@@ -147,7 +139,7 @@ async def handle_top(
         user_game_totals[
             user_id
         ][
-            session.game_name
+            interval["game_name"]
         ] += duration
 
     if not user_totals:

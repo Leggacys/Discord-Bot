@@ -453,26 +453,32 @@ class PubgMatchPoller:
         skipped_existing = 0
 
         for match_id in match_ids:
-            if has_player_match_stat(
-                match_id,
-                pubg_account_id,
-            ):
-                skipped_existing += 1
-                continue
+            # One failing match must not block the others.
+            try:
+                if has_player_match_stat(
+                    match_id,
+                    pubg_account_id,
+                ):
+                    skipped_existing += 1
+                    continue
 
-            match_data = await self.client.get_match(
-                match_id
-            )
+                match_data = await self.client.get_match(
+                    match_id
+                )
 
-            if not match_data:
-                continue
+                if not match_data:
+                    continue
 
-            await self.process_match(
-                match_data=match_data,
-                match_id=match_id,
-                pubg_account_id=pubg_account_id,
-                tracked_after=account.created_at,
-            )
+                await self.process_match(
+                    match_data=match_data,
+                    match_id=match_id,
+                    pubg_account_id=pubg_account_id,
+                    tracked_after=account.created_at,
+                )
+            except Exception as exc:
+                log_pubg(
+                    f"match failed match_id={match_id} error={exc!r}"
+                )
 
         log_pubg(
             f"account finished username={account.username} "

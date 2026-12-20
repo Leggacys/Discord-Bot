@@ -1,10 +1,15 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from database.database import SessionLocal
 from database.models.steam_tracking_state_model import SteamTrackingState
 from database.models.user_model import User
+
+
+class SteamIdAlreadyLinkedError(Exception):
+    """The Steam account is linked to another Discord user."""
 
 
 def get_users_with_steam_id() -> list[dict]:
@@ -104,7 +109,11 @@ def set_user_steam_id(
 
         user.steam_id = steam_id
 
-        session.commit()
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            raise SteamIdAlreadyLinkedError(steam_id) from exc
 
         return True
 

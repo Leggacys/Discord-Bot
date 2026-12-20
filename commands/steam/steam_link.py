@@ -3,7 +3,10 @@ from discord import app_commands
 from discord.ext import commands
 
 from database.repositories.game_session_repository import ensure_user
-from database.repositories.steam_repository import set_user_steam_id
+from database.repositories.steam_repository import (
+    SteamIdAlreadyLinkedError,
+    set_user_steam_id,
+)
 from services.steam_service import resolve_steam_id
 
 
@@ -42,10 +45,17 @@ class SteamCommands(commands.Cog):
             display_name=interaction.user.display_name,
         )
 
-        set_user_steam_id(
-            discord_user_id=interaction.user.id,
-            steam_id=steam_id,
-        )
+        try:
+            set_user_steam_id(
+                discord_user_id=interaction.user.id,
+                steam_id=steam_id,
+            )
+        except SteamIdAlreadyLinkedError:
+            await interaction.followup.send(
+                "❌ That Steam account is already linked to another Discord user.",
+                ephemeral=True,
+            )
+            return
 
         await interaction.followup.send(
             "✅ Steam account linked!\n"

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import discord
 
+from commands.overall_gaming.intervals import build_play_intervals
 from commands.overall_gaming.today import format_duration
 from database.repositories.game_session_repository import (
     get_sessions_between,
@@ -115,8 +116,8 @@ def merge_session_intervals(
     """
     Reconstruct real gaming sessions.
 
-    Discord rows already represent real start/stop sessions, so they are
-    kept separate.
+    Discord intervals already represent real start/stop sessions, so they
+    are kept separate.
 
     Steam rows are polling chunks. Consecutive Steam chunks for the same
     game are merged when the gap between them is small.
@@ -323,7 +324,12 @@ async def handle_stats(
     game_totals = defaultdict(float)
     day_totals = defaultdict(float)
     hour_totals = defaultdict(float)
-    session_intervals = []
+    session_intervals = build_play_intervals(
+        rows,
+        start,
+        end,
+        now,
+    )
 
     total_seconds = 0.0
     late_night_seconds = 0.0
@@ -332,30 +338,19 @@ async def handle_stats(
     longest_seconds = 0.0
 
 
-    for session in rows:
-        session_start = max(
-            session.started_at,
-            start,
-        )
-
-        session_end = min(
-            session.ended_at or now,
-            end,
-            now,
-        )
+    for interval in session_intervals:
+        session_start = interval["start"]
+        session_end = interval["end"]
 
         duration = (
             session_end
             - session_start
         ).total_seconds()
 
-        if duration <= 0:
-            continue
-
         total_seconds += duration
 
         game_totals[
-            session.game_name
+            interval["game_name"]
         ] += duration
 
     
@@ -380,29 +375,10 @@ async def handle_stats(
             )
         )
 
-        source = (
-            getattr(
-                session,
-                "source",
-                None,
-            )
-            or "discord"
-        )
-
-        session_intervals.append(
-            {
-                "game_name": session.game_name,
-                "start": session_start,
-                "end": session_end,
-                "source": source,
-            }
-        )
-
-      
         if duration > longest_seconds:
             longest_seconds = duration
             longest_game = (
-                session.game_name
+                interval["game_name"]
             )
 
     if total_seconds <= 0:
@@ -625,7 +601,7 @@ async def handle_stats(
     embed.set_footer(
         text=(
             "Steam polling chunks are merged into estimated sessions; "
-            "Discord sessions keep their original boundaries."
+            "overlapping Discord and Steam time is counted once."
         )
     )
 

@@ -52,7 +52,9 @@ async def handle_week(
         return
 
     lines, total = build_summary(
-        rows
+        rows,
+        start,
+        end,
     )
 
     if total <= 0:
