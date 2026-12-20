@@ -9,7 +9,7 @@ from database.repositories.game_session_repository import (
     get_sessions_between,
 )
 from database.repositories.user_repository import get_daily_gaming_limit
-from services.periods import LOCAL_TZ, split_by_local_hour
+from services.periods import LOCAL_TZ, get_period, split_by_local_hour
 
 STREAK_DAYS = 14
 
@@ -134,6 +134,15 @@ def count_streak(
         day -= timedelta(days=1)
 
     return streak
+
+
+def weekly_fact(user_id: int, now: datetime) -> str:
+    start, end, _ = get_period("week", now)
+    seconds = total_seconds(
+        play_intervals(user_id, start, end, now)
+    )
+
+    return f"Total jucat săptămâna asta: {format_duration(seconds)}"
 
 
 def build_player_facts(

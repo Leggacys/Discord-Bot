@@ -15,6 +15,7 @@ from services.roast_facts import (
     build_player_facts,
     play_intervals,
     total_seconds,
+    weekly_fact,
 )
 from services.roaster import create_roast, ping_only, softest_level
 from services.session_sync_service import get_live_games
@@ -52,15 +53,6 @@ def reached_milestone(
 def for_hours(options: dict, hours: int):
     """Pick the entry for the highest milestone not above hours."""
     return options[max(key for key in options if key <= hours)]
-
-
-def weekly_fact(user_id: int, now: datetime) -> str:
-    start, end, _ = get_period("week", now)
-    seconds = total_seconds(
-        play_intervals(user_id, start, end, now)
-    )
-
-    return f"Total jucat săptămâna asta: {format_duration(seconds)}"
 
 
 class MilestonePoller:

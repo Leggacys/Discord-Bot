@@ -608,6 +608,36 @@ class TagTests(RoastTest):
             await everyone_roast.EveryoneRoastListener(None).on_message(message)
         self.assertTrue(message.reply.await_args.kwargs["mention_author"])
 
+    async def test_everyone_roast_uses_playtime(self):
+        self.play(1, 90, game="Dota 2")
+        self.play(1, 120, end=NOW - timedelta(minutes=600))
+        message = NS(
+            author=NS(id=1, bot=False, display_name="a"),
+            channel=NS(id=everyone_roast.WATCH_CHANNEL_ID),
+            content="@everyone hai la Dota", reply=AsyncMock(),
+        )
+        self.addCleanup(everyone_roast.cooldowns.clear)
+        listener = everyone_roast.EveryoneRoastListener(None)
+        with patch.object(everyone_roast.time, "monotonic", return_value=1e6):
+            await self.run_check(
+                everyone_roast, NS(check=lambda: listener.on_message(message))
+            )
+        self.assertIn("Timp jucat: 3h 30m", self.facts())
+        self.assertIn("săptămâna asta: 3h 30m", self.facts())
+        self.assertIn("hai la Dota", self.facts())
+
+        # Playtime cannot be read, the joke is still sent.
+        everyone_roast.cooldowns.clear()
+        with (
+            patch.object(everyone_roast.time, "monotonic", return_value=1e6),
+            patch.object(
+                everyone_roast, "build_player_facts", side_effect=RuntimeError
+            ),
+        ):
+            await listener.on_message(message)
+        self.assertEqual(message.reply.await_count, 2)
+        self.assertIn("Nume: a", self.facts())
+
     async def test_top_tags_the_winner(self):
         now = datetime.now(UTC)
         row = NS(

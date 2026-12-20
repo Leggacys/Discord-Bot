@@ -1,10 +1,13 @@
 import os
 import time
+from datetime import datetime, timezone
 
 import discord
 from discord.ext import commands
 
 from database.repositories.roast_repository import get_roast_levels
+from services.periods import get_period
+from services.roast_facts import build_player_facts, weekly_fact
 from services.roaster import create_roast
 
 
@@ -15,6 +18,40 @@ WATCH_CHANNEL_ID = int(
 COOLDOWN_SECONDS = 60
 
 cooldowns: dict[int, float] = {}
+
+
+def get_play_facts(
+    user_id: int,
+    name: str,
+) -> tuple[list[str], set[str]]:
+    """Today's and this week's playtime. The roast works without them."""
+    try:
+        now = datetime.now(timezone.utc)
+        start, end, _ = get_period("today", now)
+
+        facts = build_player_facts(
+            user_id=user_id,
+            name=name,
+            start=start,
+            end=end,
+            now=now,
+        )
+
+        return (
+            [
+                "Datele de mai jos sunt pentru AZI, dacă nu scrie altfel.",
+                *facts.lines,
+                weekly_fact(user_id, now),
+            ],
+            facts.angles,
+        )
+    except Exception as exc:
+        print(
+            f"Playtime unavailable for @everyone roast: {exc!r}",
+            flush=True,
+        )
+
+        return [f"Nume: {name}"], set()
 
 
 class EveryoneRoastListener(commands.Cog):
@@ -70,22 +107,36 @@ class EveryoneRoastListener(commands.Cog):
             message.author.id
         ] = now
 
+        play_facts, angles = get_play_facts(
+            message.author.id,
+            message.author.display_name,
+        )
+
         roast = await create_roast(
             kind="everyone",
             task=(
-                "Persoana din date a deranjat TOT serverul cu @everyone. "
-                "Fă mișto de cât de important a crezut că e mesajul."
+                "Persoana din date a dat @everyone ca să cheme lumea la "
+                "joacă. Pune-i în față orele deja jucate, mai ales cele de "
+                "săptămâna asta, și miră-te că tot ea strigă la joc. Spune "
+                "ce ar trebui să facă în loc, din contextul personal dacă "
+                "există, sau să-i cheme pe ceilalți și la așa ceva. "
+                "Agață-te de cuvintele din mesajul trimis. Dacă are puține "
+                "ore, nu inventa altele: ia-o de invitație. "
+                "Maximum 2 propoziții scurte. Energie, nu de copiat: «36 de "
+                "ore săptămâna asta și tot tu strigi hai la Dota? Cheamă-i "
+                "și la muncă.»"
             ),
             facts=[
-                f"Nume: {message.author.display_name}",
+                *play_facts,
                 f"Mesajul trimis: {message.content!r}",
             ],
             players={message.author.id: message.author.display_name},
             level=level,
             fallback=(
-                "Ai dat @everyone pentru asta? "
-                "Fă ceva cu viața ta, șefule."
+                "Iar strigi lumea la joc? "
+                "Cheamă-i o dată și la muncă, șefule."
             ),
+            special_angles=angles,
         )
 
         await message.reply(
