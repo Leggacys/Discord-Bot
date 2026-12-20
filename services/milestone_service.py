@@ -17,7 +17,8 @@ from services.roast_facts import (
     total_seconds,
 )
 from services.roaster import create_roast, ping_only, softest_level
-from services.session_sync_service import get_games
+from services.session_sync_service import get_live_games
+from services.steam_live import get_block_games, is_ready
 
 MILESTONE_HOURS = [1, 2, 4]
 
@@ -121,11 +122,20 @@ class MilestonePoller:
         playing = {
             member: games
             for member in channel.guild.members
-            if not member.bot and (games := get_games(member))
+            if not member.bot and (games := get_live_games(member))
         }
 
         previous = self.previous
-        self.previous = {member.id for member in playing}
+        live = {member.id for member in playing}
+        # Games Steam was already showing are not new ones.
+        self.previous = live if is_ready() else None
+
+        for member in channel.guild.members:
+            if not member.bot and member.id not in live:
+                games = get_block_games(member.id)
+
+                if games:
+                    playing[member] = games
 
         if not playing:
             return
@@ -147,6 +157,7 @@ class MilestonePoller:
             if (
                 levels[member.id] == "shame"
                 and previous is not None
+                and member.id in live
                 and member.id not in previous
             ):
                 log_id = self.claim(member.id, day, 0, kind="start")
@@ -207,6 +218,7 @@ class MilestonePoller:
                 level=softest_level(
                     levels[item.id] for item in group
                 ),
+                live=all(item.id in live for item in group),
                 start=start,
                 end=end,
                 now=now,
@@ -265,6 +277,7 @@ class MilestonePoller:
         group: dict,
         hours: int,
         level: str,
+        live: bool,
         start: datetime,
         end: datetime,
         now: datetime,
@@ -296,11 +309,16 @@ class MilestonePoller:
                 f"({format_duration(facts.seconds)})"
             )
 
+        when = "CHIAR ACUM" if live else "acum sau tocmai au terminat"
         target = (
-            "Jucătorii din date joacă același joc CHIAR ACUM. "
+            f"Jucătorii din date joacă același joc {when}. "
             "Adresează-te grupului."
             if len(group) > 1
-            else "Jucătorul din date joacă CHIAR ACUM."
+            else (
+                "Jucătorul din date joacă CHIAR ACUM."
+                if live
+                else "Jucătorul din date joacă acum sau tocmai a terminat."
+            )
         )
 
         roast = await create_roast(

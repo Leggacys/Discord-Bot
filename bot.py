@@ -29,6 +29,7 @@ from services.session_sync_service import (
 )
 from services.weekly_service import WeeklyPoller
 from services.steam_service import (
+    SteamLivePoller,
     SteamPlaytimePoller,
     get_steam_config,
 )
@@ -156,6 +157,12 @@ class GamingTrackerBot(commands.Bot):
             )
 
             self.steam_playtime_poller.start()
+
+            self.steam_live_poller = SteamLivePoller(
+                self,
+                steam_config,
+            )
+            self.steam_live_poller.start()
 
             print(
                 "Steam playtime poller started.",

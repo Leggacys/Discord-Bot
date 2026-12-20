@@ -31,6 +31,9 @@ from services import (
     roast_facts,
     roast_service,
     roaster,
+    session_sync_service,
+    steam_live,
+    steam_service,
     weekly_service,
 )
 
@@ -242,6 +245,94 @@ class ShameTests(RoastTest):
 
     def test_shame_never_spreads_to_a_group(self):
         self.assertEqual(roaster.softest_level(["shame", "normal"]), "normal")
+
+
+class SteamLiveTests(RoastTest):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(steam_live.reset)
+        steam_live.enable()
+        self.member = Member(1, None)
+        self.poller = milestone_service.MilestonePoller(
+            self.bot(self.member), 1
+        )
+
+    async def check(self):
+        await self.run_check(milestone_service, self.poller)
+
+    def age(self, minutes):
+        steam_live._updated_at -= timedelta(minutes=minutes)
+
+    async def test_milestone_for_a_game_only_steam_shows(self):
+        self.play(1, 61)
+        steam_live.set_playing({})
+        await self.check()
+        self.send.assert_not_awaited()
+        steam_live.set_playing({1: "PUBG"})
+        await self.check()
+        self.send.assert_awaited_once()
+        self.assertIn("CHIAR ACUM", self.write.call_args.kwargs["task"])
+
+    async def test_shame_start_waits_for_the_first_steam_answer(self):
+        repo.set_roast_level(1, "shame")
+        await self.check()
+        steam_live.set_playing({1: "PUBG"})
+        await self.check()
+        self.send.assert_not_awaited()
+        steam_live.set_playing({})
+        await self.check()
+        steam_live.set_playing({1: "PUBG"})
+        await self.check()
+        self.send.assert_awaited_once()
+        self.assertIn("Joc deschis acum: PUBG", self.facts())
+
+    async def test_new_playtime_block_counts_when_status_is_hidden(self):
+        repo.set_roast_level(1, "shame")
+        self.play(1, 61)
+        steam_live.set_playing({})
+        await self.check()
+        steam_live.add_block(1, "PUBG")
+        await self.check()
+        # One milestone, and no claim that the game was just opened.
+        self.send.assert_awaited_once()
+        self.assertIn("tocmai a terminat", self.write.call_args.kwargs["task"])
+        steam_live._blocks[1] = (
+            "PUBG", datetime.now(UTC) - timedelta(minutes=7)
+        )
+        self.assertEqual(steam_live.get_block_games(1), set())
+
+    def test_same_game_is_not_added_twice_and_old_answers_expire(self):
+        steam_live.set_playing({1: "Counter-Strike 2"})
+        self.assertEqual(steam_live.add_live_game(1, {"counter-strike 2"}),
+                         {"counter-strike 2"})
+        self.assertEqual(steam_live.add_live_game(1, {"X"}),
+                         {"X", "Counter-Strike 2"})
+        self.age(6)
+        self.assertEqual(steam_live.add_live_game(1, set()), set())
+        self.assertFalse(steam_live.is_ready())
+
+    def test_live_steam_game_gets_a_session(self):
+        steam_live.set_playing({1: "PUBG"})
+        client = NS(guilds=[NS(members=[self.member])])
+        session_sync_service.SessionSyncPoller(client).sync()
+        with SessionLocal() as session:
+            row, = session.query(models.GameSession).all()
+            self.assertEqual((row.discord_user_id, row.game_name), (1, "PUBG"))
+            self.assertIsNone(row.ended_at)
+
+    async def test_poller_survives_failures_and_maps_users(self):
+        poller = steam_service.SteamLivePoller(
+            None, steam_service.SteamConfig("k")
+        )
+        users = [{"discord_user_id": 1, "username": "a", "steam_id": "9"}]
+        current = AsyncMock(side_effect=[{"9": "PUBG"}, RuntimeError("x")])
+        with (
+            patch.object(steam_service, "get_users_with_steam_id", return_value=users),
+            patch.object(steam_service, "get_current_games", current),
+        ):
+            await poller.poll.coro(poller)
+            await poller.poll.coro(poller)
+        self.assertEqual(steam_live.add_live_game(1, set()), {"PUBG"})
 
 
 class RecapTests(RoastTest):

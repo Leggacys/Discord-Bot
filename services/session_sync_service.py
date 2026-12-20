@@ -6,6 +6,7 @@ from database.repositories.game_session_repository import (
     start_session,
     sync_open_sessions,
 )
+from services.steam_live import add_live_game
 
 
 def get_games(
@@ -20,9 +21,16 @@ def get_games(
     }
 
 
+def get_live_games(
+    member: discord.Member,
+) -> set[str]:
+    """Games shown by Discord or, for linked accounts, by Steam."""
+    return add_live_game(member.id, get_games(member))
+
+
 class SessionSyncPoller:
     """
-    Keep open sessions in step with what Discord currently shows.
+    Keep open sessions in step with what Discord and Steam show.
 
     Progress is saved every minute, so a session that ends while the bot
     is down can be closed at the last time it was seen. Games already
@@ -59,7 +67,7 @@ class SessionSyncPoller:
                 if member.bot:
                     continue
 
-                games = get_games(member)
+                games = get_live_games(member)
 
                 if games:
                     members[member.id] = member

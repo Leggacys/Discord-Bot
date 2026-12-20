@@ -15,6 +15,8 @@ from database.repositories.steam_repository import (
     upsert_tracking_state,
 )
 
+from services import steam_live
+
 load_dotenv()
 
 BASE_URL = "https://api.steampowered.com"
@@ -102,6 +104,41 @@ async def get_recently_played_games(
         }
         for game in games
     ]
+
+
+async def get_current_games(
+    steam_ids: list[str],
+    config: SteamConfig,
+) -> dict[str, str]:
+    """Return the game every given Steam user is in right now, if any."""
+    current = {}
+
+    timeout = aiohttp.ClientTimeout(
+        total=10,
+    )
+
+    async with aiohttp.ClientSession(
+        timeout=timeout,
+    ) as session:
+        # Steam accepts up to 100 ids per request.
+        for first in range(0, len(steam_ids), 100):
+            async with session.get(
+                f"{BASE_URL}/ISteamUser/GetPlayerSummaries/v0002/",
+                params={
+                    "key": config.api_key,
+                    "steamids": ",".join(steam_ids[first:first + 100]),
+                },
+            ) as response:
+                response.raise_for_status()
+
+                data = await response.json()
+
+            for player in data.get("response", {}).get("players", []):
+                if player.get("gameextrainfo"):
+                    current[player["steamid"]] = player["gameextrainfo"]
+
+    return current
+
 
 async def resolve_vanity_url(
     vanity_name: str,
@@ -196,6 +233,57 @@ async def resolve_steam_id(
     )
 
 
+class SteamLivePoller:
+    """Keep steam_live up to date with what linked users play now."""
+
+    def __init__(self, bot, config: SteamConfig):
+        self.bot = bot
+        self.config = config
+        self.failing = False
+
+    def start(self) -> None:
+        steam_live.enable()
+        self.poll.start()
+
+    @tasks.loop(minutes=1)
+    async def poll(self) -> None:
+        # An exception escaping this method stops the loop permanently.
+        try:
+            await self.check()
+            self.failing = False
+        except Exception as exc:
+            # The message can contain the request URL with the API key.
+            if not self.failing:
+                print(
+                    f"Steam live status failed: {type(exc).__name__}",
+                    flush=True,
+                )
+            self.failing = True
+
+    @poll.before_loop
+    async def before_poll(self) -> None:
+        await self.bot.wait_until_ready()
+
+    async def check(self) -> None:
+        users = {
+            user["steam_id"]: user
+            for user in get_users_with_steam_id()
+        }
+        games = (
+            await get_current_games(list(users), self.config)
+            if users
+            else {}
+        )
+
+        steam_live.set_playing(
+            {
+                users[steam_id]["discord_user_id"]: game
+                for steam_id, game in games.items()
+                if steam_id in users
+            }
+        )
+
+
 class SteamPlaytimePoller:
     def __init__(
         self,
@@ -217,6 +305,16 @@ class SteamPlaytimePoller:
     minutes=5,
     )
     async def poll(self):
+        # An exception escaping this method stops the loop permanently.
+        try:
+            await self.check()
+        except Exception as exc:
+            print(
+                f"Steam playtime check failed: {type(exc).__name__}",
+                flush=True,
+            )
+
+    async def check(self):
         print(
             "Checking Steam playtime...",
             flush=True,
@@ -339,6 +437,7 @@ class SteamPlaytimePoller:
                     game_name=game_name,
                     duration_seconds=duration_seconds,
                 )
+                steam_live.add_block(discord_user_id, game_name)
 
                 print(
                     f"Steam tracked: "
