@@ -6,6 +6,9 @@ from database.models.roast_model import RoastFact, RoastLog, RoastSetting
 
 DEFAULT_LEVEL = "normal"
 
+# One roast log of this kind is one week won, so one strike.
+WEEKLY_KIND = "weekly"
+
 # Facts kept per person.
 MAX_FACTS = 10
 
@@ -134,6 +137,34 @@ def claim_event(
             return None
 
         return log.id
+
+
+def count_strikes() -> dict[int, int]:
+    """How many weekly titles every user has."""
+    with SessionLocal() as session:
+        rows = session.execute(
+            select(RoastLog.discord_user_id, func.count(RoastLog.id))
+            .where(
+                RoastLog.kind == WEEKLY_KIND,
+                RoastLog.event_key.is_not(None),
+            )
+            .group_by(RoastLog.discord_user_id)
+        ).all()
+
+    return {user_id: count for user_id, count in rows}
+
+
+def get_last_weekly_winner() -> int | None:
+    with SessionLocal() as session:
+        return session.scalar(
+            select(RoastLog.discord_user_id)
+            .where(
+                RoastLog.kind == WEEKLY_KIND,
+                RoastLog.event_key.is_not(None),
+            )
+            .order_by(RoastLog.id.desc())
+            .limit(1)
+        )
 
 
 def save_roast(

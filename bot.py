@@ -27,6 +27,7 @@ from services.session_sync_service import (
     SessionSyncPoller,
     get_games,
 )
+from services.weekly_service import WeeklyPoller
 from services.steam_service import (
     SteamPlaytimePoller,
     get_steam_config,
@@ -110,6 +111,12 @@ class GamingTrackerBot(commands.Bot):
                 SESSION_ROAST_CHANNEL_ID,
             )
             self.recap_poller.start()
+
+            self.weekly_poller = WeeklyPoller(
+                self,
+                SESSION_ROAST_CHANNEL_ID,
+            )
+            self.weekly_poller.start()
 
             print(
                 "Milestone roasts and daily recap started.",

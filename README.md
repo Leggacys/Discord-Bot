@@ -20,6 +20,7 @@ PUBG matches, and roasts people in Romanian.
 | `/gaming today`, `/gaming week` | Your playtime |
 | `/gaming stats` | Detailed statistics |
 | `/gaming top` | Leaderboard and roast |
+| `/gaming strikes` | How often each person was the weekly degenerate |
 | `/gaming limit set`, `show`, `remove` | Daily limit, with a DM when you reach it |
 | `/roast off`, `/roast level` | Turn roasts off or set how hard they are |
 | `/roast fact add`, `list`, `remove` | True things Nea Sandu may use about someone |
@@ -31,6 +32,10 @@ PUBG matches, and roasts people in Romanian.
 Nea Sandu, the disappointed uncle, comments after 1, 2 and 4 hours of play in
 a day, when a session ends, and in a recap of the previous day at 10:00. He
 remembers recent jokes so he does not repeat them.
+
+Every Monday at 12:00, last week's top player gets the role
+"Degeneratul săptămânii" and one strike. The bot creates the role by itself,
+but it needs the **Manage Roles** permission.
 
 `/roast level` Shame is for people who want to play less: he calls them out on
 the first game of the day and after every hour, always using their own facts.

@@ -17,7 +17,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import create_engine
 
-from commands.overall_gaming import top
+from commands.overall_gaming import strikes, top
 from commands.roast.commands import RoastCommand
 from database import models
 from database.database import Base, SessionLocal, engine
@@ -31,6 +31,7 @@ from services import (
     roast_facts,
     roast_service,
     roaster,
+    weekly_service,
 )
 
 UTC = timezone.utc
@@ -288,6 +289,145 @@ class RecapTests(RoastTest):
         self.assertEqual(len(embed.fields), 6)
         self.assertLessEqual(len(embed), 6000)
         self.assertTrue(all(len(f.value) <= 1024 for f in embed.fields))
+
+
+class WeeklyTests(RoastTest):
+    MONDAY = datetime(2026, 1, 12, 10, 5, tzinfo=UTC)  # 12:05 in Romania
+
+    def setUp(self):
+        super().setUp()
+        self.members = {}
+        for user_id in (1, 2, 3):
+            member = Member(user_id, None)
+            member.display_avatar = NS(url="https://example.com/a.png")
+            member.roles = []
+            member.add_roles = AsyncMock(
+                side_effect=lambda role, m=member: (
+                    m.roles.append(role), role.members.append(m)
+                )
+            )
+            member.remove_roles = AsyncMock(
+                side_effect=lambda role, m=member: (
+                    m.roles.remove(role), role.members.remove(m)
+                )
+            )
+            self.members[user_id] = member
+        self.permissions = NS(manage_roles=True)
+        self.guild = NS(
+            roles=[], get_member=self.members.get,
+            me=NS(guild_permissions=self.permissions),
+        )
+        self.guild.create_role = AsyncMock(side_effect=self.create_role)
+        self.send = AsyncMock()
+        channel = NS(guild=self.guild, send=self.send)
+        self.client = NS(get_channel=lambda _: channel)
+
+    def create_role(self, name, **_):
+        role = NS(name=name, members=[])
+        self.guild.roles.append(role)
+        return role
+
+    async def check(self, now=MONDAY, poller=None):
+        fetch = weekly_service.get_all_sessions_between
+
+        def aware(*args):
+            rows = fetch(*args)
+            for row in rows:
+                row.started_at = row.started_at.replace(tzinfo=UTC)
+                row.ended_at = row.ended_at.replace(tzinfo=UTC)
+            return rows
+
+        clock = Mock(wraps=datetime)
+        clock.now.return_value = now
+        poller = poller or weekly_service.WeeklyPoller(self.client, 1)
+        with (
+            patch.object(weekly_service, "datetime", clock),
+            patch.object(weekly_service, "get_all_sessions_between", aware),
+        ):
+            await poller.check()
+        return poller
+
+    def holders(self):
+        return [m.id for role in self.guild.roles for m in role.members]
+
+    async def test_role_moves_and_strikes_add_up(self):
+        week = timedelta(days=7)
+        self.play(1, 120, end=self.MONDAY - timedelta(days=3))
+        self.play(2, 60, end=self.MONDAY - timedelta(days=3))
+        # This week does not count yet.
+        self.play(2, 300, end=self.MONDAY)
+
+        await self.check(self.MONDAY - timedelta(minutes=10))
+        self.send.assert_not_awaited()
+
+        poller = await self.check()
+        await self.check(poller=poller)
+        await self.check()
+        self.send.assert_awaited_once()
+        self.assertEqual(self.holders(), [1])
+        self.assertEqual(self.pinged(), [1])
+        self.assertEqual(self.send.await_args.args[0], "<@1>")
+        self.assertIn(
+            "Strike 1", self.send.await_args.kwargs["embed"].description
+        )
+
+        # The same poller keeps running into the next weeks.
+        await self.check(self.MONDAY + week, poller)
+        self.assertEqual(self.holders(), [2])
+        self.play(1, 60, end=self.MONDAY + week + timedelta(days=1))
+        await self.check(self.MONDAY + 2 * week, poller)
+        self.assertEqual(self.holders(), [1])
+        self.assertEqual(repo.count_strikes(), {1: 2, 2: 1})
+        self.assertIn("2 ori", self.facts())
+        self.guild.create_role.assert_awaited_once()
+
+        interaction = NS(response=AsyncMock())
+        await strikes.handle_strikes(interaction)
+        embed = interaction.response.send_message.await_args.kwargs["embed"]
+        self.assertEqual(
+            embed.description.split("\n"),
+            ["👑 <@1> · **2** ❌❌", "▫️ <@2> · **1** ❌"],
+        )
+
+    async def test_opted_out_player_is_skipped(self):
+        self.play(1, 120, end=self.MONDAY - timedelta(days=3))
+        self.play(2, 60, end=self.MONDAY - timedelta(days=3))
+        repo.set_roast_level(1, "off")
+        poller = await self.check()
+        self.assertEqual(self.holders(), [2])
+
+        repo.set_roast_level(2, "off")
+        await self.check(poller=poller)
+        self.assertEqual(self.holders(), [])
+
+    async def test_role_is_given_once_permission_is_granted(self):
+        self.play(1, 60, end=self.MONDAY - timedelta(days=3))
+        self.permissions.manage_roles = False
+        poller = await self.check()
+        embed = self.send.await_args.kwargs["embed"]
+        self.assertIn("Manage Roles", embed.footer.text)
+        self.assertEqual(self.holders(), [])
+
+        self.permissions.manage_roles = True
+        await self.check(self.MONDAY + timedelta(days=4), poller)
+        self.assertEqual(self.holders(), [1])
+        self.send.assert_awaited_once()
+
+    async def test_role_above_the_bot_is_reported(self):
+        self.play(1, 60, end=self.MONDAY - timedelta(days=3))
+        self.members[1].add_roles.side_effect = discord.Forbidden(
+            NS(status=403, reason="x"), "x"
+        )
+        await self.check()
+        embed = self.send.await_args.kwargs["embed"]
+        self.assertIn("deasupra", embed.footer.text)
+
+    async def test_late_start_and_empty_week_do_nothing(self):
+        self.play(1, 60, end=self.MONDAY - timedelta(days=3))
+        await self.check(self.MONDAY + timedelta(days=2))
+        await self.check(self.MONDAY + timedelta(days=21))
+        self.send.assert_not_awaited()
+        self.assertEqual(repo.count_strikes(), {})
 
 
 class FactTests(RoastTest):

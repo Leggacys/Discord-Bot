@@ -9,6 +9,7 @@ from commands.overall_gaming.limit import (
 )
 from commands.overall_gaming.playing import handle_playing
 from commands.overall_gaming.gaming_stats import handle_stats
+from commands.overall_gaming.strikes import handle_strikes
 from commands.overall_gaming.today import handle_today
 from commands.overall_gaming.top import handle_top
 from commands.overall_gaming.week import handle_week
@@ -132,6 +133,18 @@ class GamingCommand(commands.Cog):
         await handle_top(
             interaction,
             period.value,
+        )
+
+    @gaming.command(
+        name="strikes",
+        description="Show who was the weekly degenerate, and how often.",
+    )
+    async def strikes(
+        self,
+        interaction: discord.Interaction,
+    ):
+        await handle_strikes(
+            interaction,
         )
 
     @limit.command(
