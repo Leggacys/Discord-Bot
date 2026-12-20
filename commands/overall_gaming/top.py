@@ -21,6 +21,22 @@ AWARD_TITLES = {
 }
 
 
+MEDALS = ["🥇", "🥈", "🥉"]
+
+BAR_LENGTH = 12
+
+
+def build_bar(seconds: float, longest: float) -> str:
+    """Bar relative to first place. Anyone who played gets one block."""
+    filled = max(1, round(BAR_LENGTH * seconds / longest))
+
+    return "█" * filled + "░" * (BAR_LENGTH - filled)
+
+
+def get_top_game(games: dict[str, float]) -> tuple[str, float]:
+    return max(games.items(), key=lambda item: item[1])
+
+
 async def handle_top(
     interaction: discord.Interaction,
     period: str,
@@ -109,52 +125,25 @@ async def handle_top(
         reverse=True,
     )
 
-    medals = [
-        "🥇",
-        "🥈",
-        "🥉",
-    ]
-
     leaderboard_lines = []
 
-    for index, (
-        user_id,
-        seconds,
-    ) in enumerate(
-        ranking[:10]
-    ):
-        member = None
-
-        if interaction.guild:
-            member = (
-                interaction.guild
-                .get_member(
-                    user_id
-                )
-            )
-
-        if member:
-            display_name = (
-                member.display_name
-            )
-        else:
-            display_name = (
-                f"<@{user_id}>"
-            )
-
-        if index < len(medals):
-            position = medals[
-                index
-            ]
-        else:
-            position = (
-                f"`{index + 1}.`"
-            )
+    for index, (user_id, seconds) in enumerate(ranking[:10]):
+        member = (
+            interaction.guild.get_member(user_id)
+            if interaction.guild
+            else None
+        )
+        name = member.display_name if member else f"<@{user_id}>"
+        position = (
+            MEDALS[index]
+            if index < len(MEDALS)
+            else f"`{index + 1}.`"
+        )
+        game, _ = get_top_game(user_game_totals[user_id])
 
         leaderboard_lines.append(
-            f"{position} "
-            f"**{display_name}** — "
-            f"{format_duration(seconds)}"
+            f"{position} **{name}** · {format_duration(seconds)}\n"
+            f"`{build_bar(seconds, ranking[0][1])}` {game}"
         )
 
     # --------------------------------------
@@ -188,18 +177,8 @@ async def handle_top(
     # Winner's most played game
     # --------------------------------------
 
-    winner_games = (
-        user_game_totals[
-            winner_id
-        ]
-    )
-
-    (
-        winner_top_game,
-        winner_top_game_seconds,
-    ) = max(
-        winner_games.items(),
-        key=lambda item: item[1],
+    winner_top_game, winner_top_game_seconds = get_top_game(
+        user_game_totals[winner_id]
     )
 
     # --------------------------------------
@@ -238,40 +217,33 @@ async def handle_top(
     # --------------------------------------
 
     embed = discord.Embed(
-        title=(
-            f"🏆 Gaming Top — {title}"
-        ),
-        colour=(
-            discord.Colour.orange()
-        ),
+        title=f"🏆 Gaming Top — {title}",
+        description="\n\n".join(leaderboard_lines),
+        colour=discord.Colour.gold(),
     )
 
-    embed.description = "\n".join(
-        leaderboard_lines
-    )
+    if winner_member:
+        embed.set_thumbnail(
+            url=winner_member.display_avatar.url
+        )
 
-    embed.add_field(
-        name=award_title,
-        value=(
-            f"**{winner_name}**\n"
-            f"🎮 "
-            f"{format_duration(winner_seconds)}\n"
-            f"🏆 {winner_top_game} — "
-            f"{format_duration(winner_top_game_seconds)}"
-        ),
-        inline=False,
+    share = round(100 * winner_top_game_seconds / winner_seconds)
+    quote = "\n".join(
+        f"> {line}" for line in roast.splitlines() if line.strip()
     )
 
     embed.add_field(
-        name="🍺 Verdict",
-        value=roast,
+        name=f"{award_title}: {winner_name}" if winner_member else award_title,
+        value=f"{share}% {winner_top_game}\n{quote}"[:1024],
         inline=False,
     )
+
+    group_seconds = sum(user_totals.values())
 
     embed.set_footer(
         text=(
-            "Ieși afară. "
-            "Grafica e incredibilă."
+            f"Total grup: {format_duration(group_seconds)} · "
+            "Ieși afară. Grafica e incredibilă."
         )
     )
 

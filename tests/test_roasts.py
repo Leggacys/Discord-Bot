@@ -391,6 +391,53 @@ class TagTests(RoastTest):
         self.assertEqual(self.pinged(), [9])
 
 
+class TopCardTests(RoastTest):
+    async def test_card(self):
+        now = datetime.now(UTC)
+        rows = [
+            NS(
+                discord_user_id=user_id, game_name=game, source="discord",
+                started_at=now - timedelta(minutes=start),
+                ended_at=now - timedelta(minutes=end),
+            )
+            for user_id, game, start, end in [
+                (1, "Dota 2", 60, 15), (1, "PUBG", 15, 0),
+                (2, "PUBG", 30, 0), (3, "X", 1, 0), (4, "Y", 1, 0),
+            ]
+        ]
+        members = {i: Member(i) for i in (1, 2, 3)}
+        for member in members.values():
+            member.display_avatar = NS(url="https://example.com/a.png")
+        interaction = NS(
+            guild=NS(get_member=members.get),
+            response=AsyncMock(), followup=AsyncMock(),
+        )
+        self.write.side_effect = lambda **_: "one\n\ntwo"
+        start = now - timedelta(hours=2)
+        with (
+            patch.object(top, "get_all_sessions_between", return_value=rows),
+            patch.object(
+                top, "get_period",
+                return_value=(start, now + timedelta(minutes=1), "This Month"),
+            ),
+        ):
+            await top.handle_top(interaction, "month")
+        embed = interaction.followup.send.await_args.kwargs["embed"]
+        entries = embed.description.split("\n\n")
+        self.assertEqual(len(entries), 4)
+        self.assertEqual(
+            entries[0], f"🥇 **user1** · 1h 0m\n`{'█' * 12}` Dota 2"
+        )
+        self.assertIn(f"`{'█' * 6}{'░' * 6}` PUBG", entries[1])
+        self.assertIn(f"`█{'░' * 11}`", entries[2])
+        self.assertIn("`4.` **<@4>**", entries[3])
+        field, = embed.fields
+        self.assertTrue(field.name.endswith("Month: user1"))
+        self.assertEqual(field.value, "75% Dota 2\n> one\n> two")
+        self.assertEqual(embed.thumbnail.url, "https://example.com/a.png")
+        self.assertIn("Total grup: 1h 32m", embed.footer.text)
+
+
 class FactCommandTests(RoastTest):
     def interaction(self, user_id):
         return NS(
