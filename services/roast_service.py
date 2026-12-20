@@ -8,7 +8,7 @@ client = OpenAI(
     max_retries=1,
 )
 
-MODEL = os.getenv("OPENAI_MODEL") or "gpt-5.6"
+MODEL = os.getenv("OPENAI_MODEL") or "gpt-6.1-sol"
 
 MAX_ROAST_LENGTH = 900
 
