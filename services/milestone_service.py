@@ -16,7 +16,7 @@ from services.roast_facts import (
     play_intervals,
     total_seconds,
 )
-from services.roaster import create_roast, softest_level
+from services.roaster import create_roast, ping_only, softest_level
 from services.session_sync_service import get_games
 
 MILESTONE_HOURS = [1, 2, 4]
@@ -182,7 +182,7 @@ class MilestonePoller:
             lines.extend(facts.lines)
             angles |= facts.angles
             headers.append(
-                f"**{member.display_name}** "
+                f"{member.mention} "
                 f"({format_duration(facts.seconds)})"
             )
 
@@ -216,4 +216,9 @@ class MilestonePoller:
 
         header = "⏰ " + ", ".join(headers)
 
-        await channel.send(f"{header[:900]}\n{roast}")
+        await channel.send(
+            f"{header[:900]}\n{roast}",
+            allowed_mentions=ping_only(
+                member.id for member in group
+            ),
+        )

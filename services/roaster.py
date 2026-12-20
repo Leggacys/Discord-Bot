@@ -1,6 +1,8 @@
 import asyncio
 import random
 
+import discord
+
 from database.repositories.roast_repository import (
     get_recent_roasts,
     save_roast,
@@ -39,6 +41,15 @@ COMPLIMENT = (
 )
 
 SOFTNESS = ["soft", "normal", "brutal"]
+
+
+def ping_only(user_ids) -> discord.AllowedMentions:
+    """Let a message notify these users and nobody else."""
+    return discord.AllowedMentions(
+        everyone=False,
+        roles=False,
+        users=[discord.Object(id=user_id) for user_id in user_ids],
+    )
 
 
 def softest_level(levels) -> str:

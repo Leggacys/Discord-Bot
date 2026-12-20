@@ -221,7 +221,7 @@ class RoastTests(unittest.IsolatedAsyncioTestCase):
                 bot, user_id=1, username=name, game_name="X", duration_seconds=60, channel_id=1
             )
 
-        async def send(text):
+        async def send(text, **_):
             sent.append(text)
             if len(sent) == 1:
                 await queue("second")

@@ -4,7 +4,7 @@ from discord.ext import commands
 
 from commands.overall_gaming.today import format_duration
 from database.repositories.roast_repository import get_roast_levels
-from services.roaster import create_roast, softest_level
+from services.roaster import create_roast, ping_only, softest_level
 
 
 BATCH_SECONDS = 120
@@ -134,6 +134,11 @@ async def _send_roast(
         ),
     )
 
+    mentions = " ".join(
+        f"<@{user_id}>" for user_id in user_ids
+    )
+
     await channel.send(
-        f"## 💀 Gaming shift finished\n\n{roast}"
+        f"## 💀 Gaming shift finished\n{mentions}\n\n{roast}",
+        allowed_mentions=ping_only(user_ids),
     )

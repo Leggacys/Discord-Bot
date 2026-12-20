@@ -14,7 +14,7 @@ from database.repositories.roast_repository import (
 )
 from services.periods import LOCAL_TZ, local_time
 from services.roast_facts import build_player_facts, describe_goal
-from services.roaster import create_roast
+from services.roaster import create_roast, ping_only
 
 # The recap covers 05:00 to 05:00, so a late night belongs to its evening.
 DAY_START_HOUR = 5
@@ -160,4 +160,13 @@ class RecapPoller:
             text="Între 05:00 și 05:00. Nu vrei în carnețel? /roast off"
         )
 
-        await channel.send(embed=embed)
+        # Mentions inside an embed do not notify anyone.
+        roasted = [member for member, _ in players[:MAX_ROASTED]]
+
+        await channel.send(
+            " ".join(member.mention for member in roasted),
+            embed=embed,
+            allowed_mentions=ping_only(
+                member.id for member in roasted
+            ),
+        )

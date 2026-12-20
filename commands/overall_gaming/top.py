@@ -11,7 +11,7 @@ from database.repositories.game_session_repository import (
 from database.repositories.roast_repository import get_roast_levels
 from services.periods import get_period
 from services.roast_service import PERIOD_LABELS
-from services.roaster import create_roast
+from services.roaster import create_roast, ping_only
 
 
 AWARD_TITLES = {
@@ -275,6 +275,15 @@ async def handle_top(
         )
     )
 
+    if winner_level == "off":
+        await interaction.followup.send(
+            embed=embed,
+        )
+        return
+
+    # Mentions inside an embed do not notify anyone.
     await interaction.followup.send(
+        f"<@{winner_id}>",
         embed=embed,
+        allowed_mentions=ping_only([winner_id]),
     )

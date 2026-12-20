@@ -43,6 +43,7 @@ class Member:
     def __init__(self, user_id, game="PUBG"):
         self.id = user_id
         self.name = self.display_name = f"user{user_id}"
+        self.mention = f"<@{user_id}>"
         self.activities = (
             [NS(type=discord.ActivityType.playing, name=game)] if game else []
         )
@@ -109,6 +110,15 @@ class RoastTest(unittest.IsolatedAsyncioTestCase):
         ):
             await poller.check()
 
+    def pinged(self, call=-1):
+        # Merged with the bot-wide default, as discord.py does when sending.
+        allowed = discord.AllowedMentions.none().merge(
+            self.send.await_args_list[call].kwargs["allowed_mentions"]
+        )
+        sent = allowed.to_dict()
+        self.assertEqual(sent["parse"], [])
+        return sent["users"]
+
     def facts(self, call=-1):
         return "\n".join(self.write.call_args_list[call].kwargs["facts"])
 
@@ -127,7 +137,8 @@ class MilestoneTests(RoastTest):
         await self.check(poller)
         await self.check(poller)
         self.send.assert_awaited_once()
-        self.assertIn("user1", self.send.await_args.args[0])
+        self.assertIn("<@1>", self.send.await_args.args[0])
+        self.assertEqual(self.pinged(), [1])
         self.assertIn("1h 1m", self.send.await_args.args[0])
 
         await self.check(self.poller(member))
@@ -158,8 +169,9 @@ class MilestoneTests(RoastTest):
         await self.check(poller)
         self.assertEqual(self.send.await_count, 2)
         first = self.send.await_args_list[0].args[0]
-        self.assertIn("user1", first)
-        self.assertIn("user2", first)
+        self.assertIn("<@1>", first)
+        self.assertIn("<@2>", first)
+        self.assertEqual(self.pinged(0), [1, 2])
         self.assertEqual(self.write.call_args_list[0].kwargs["level"], "soft")
 
         self.play(2, 10, end=NOW - timedelta(hours=3))
@@ -197,6 +209,8 @@ class RecapTests(RoastTest):
         self.send.assert_awaited_once()
         embed = self.send.await_args.kwargs["embed"]
         self.assertEqual([f.name for f in embed.fields], ["user1 — 4h 0m"])
+        self.assertEqual(self.send.await_args.args[0], "<@1>")
+        self.assertEqual(self.pinged(), [1])
         self.assertIn("Calcul gata făcut", self.facts())
         self.assertIn("miezul nopții", self.facts())
 
@@ -282,6 +296,44 @@ class RoasterTests(RoastTest):
             self.assertIn(part, sent["input"])
 
 
+class TagTests(RoastTest):
+    async def test_session_roast_tags_each_player_once(self):
+        sessions = [
+            {
+                "user_id": user_id, "username": "a", "game_name": "X",
+                "duration_seconds": 60, "channel_id": 1,
+            }
+            for user_id in (1, 1, 2)
+        ]
+        await session_roast._send_roast(self.bot(), sessions)
+        self.assertIn("<@1> <@2>", self.send.await_args.args[0])
+        self.assertEqual(self.pinged(), [1, 2])
+
+    async def test_everyone_roast_tags_the_author(self):
+        message = NS(
+            author=NS(id=77, bot=False, display_name="a"),
+            channel=NS(id=everyone_roast.WATCH_CHANNEL_ID),
+            content="@everyone hi", reply=AsyncMock(),
+        )
+        self.addCleanup(everyone_roast.cooldowns.clear)
+        with patch.object(everyone_roast.time, "monotonic", return_value=1e6):
+            await everyone_roast.EveryoneRoastListener(None).on_message(message)
+        self.assertTrue(message.reply.await_args.kwargs["mention_author"])
+
+    async def test_top_tags_the_winner(self):
+        now = datetime.now(UTC)
+        row = NS(
+            discord_user_id=9, game_name="X", source="discord",
+            started_at=now - timedelta(minutes=5), ended_at=now,
+        )
+        interaction = NS(guild=None, response=AsyncMock(), followup=AsyncMock())
+        with patch.object(top, "get_all_sessions_between", return_value=[row]):
+            await top.handle_top(interaction, "month")
+        self.send = interaction.followup.send
+        self.assertEqual(self.send.await_args.args[0], "<@9>")
+        self.assertEqual(self.pinged(), [9])
+
+
 class SettingTests(RoastTest):
     async def test_commands_save_the_level(self):
         interaction = NS(user=NS(id=5), response=AsyncMock())
@@ -319,6 +371,7 @@ class SettingTests(RoastTest):
         with patch.object(top, "get_all_sessions_between", return_value=[row]):
             await top.handle_top(interaction, "month")
         interaction.followup.send.assert_awaited_once()
+        self.assertEqual(interaction.followup.send.await_args.args, ())
         self.write.assert_not_called()
 
 

@@ -90,7 +90,7 @@ class EveryoneRoastListener(commands.Cog):
 
         await message.reply(
             roast,
-            mention_author=False,
+            mention_author=True,
         )
 
 

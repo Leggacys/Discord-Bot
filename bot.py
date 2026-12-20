@@ -209,7 +209,8 @@ intents.message_content = True
 bot = GamingTrackerBot(
     command_prefix="!",
     intents=intents,
-    # AI-written text must never be able to ping anyone.
+    # AI-written text must never ping anyone by itself. Roasts allow
+    # only the people they are about, see ping_only().
     allowed_mentions=discord.AllowedMentions.none(),
 )
 
