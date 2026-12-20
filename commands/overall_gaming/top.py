@@ -1,7 +1,6 @@
 from collections import defaultdict
 from datetime import datetime, timezone
 
-import asyncio
 import discord
 
 from commands.overall_gaming.intervals import build_play_intervals
@@ -9,8 +8,10 @@ from commands.overall_gaming.today import format_duration
 from database.repositories.game_session_repository import (
     get_all_sessions_between,
 )
+from database.repositories.roast_repository import get_roast_levels
 from services.periods import get_period
-from services.roast_service import generate_roast
+from services.roast_service import PERIOD_LABELS
+from services.roaster import create_roast
 
 
 AWARD_TITLES = {
@@ -205,24 +206,31 @@ async def handle_top(
     # Generate roast
     # --------------------------------------
 
-    try:
-        roast = await asyncio.to_thread(
-            generate_roast,
-            username=winner_name,
-            total_seconds=winner_seconds,
-            top_game=winner_top_game,
-            period=period,
-        )
+    winner_level = get_roast_levels(
+        [winner_id]
+    )[winner_id]
 
-    except Exception as exc:
-        print(
-            f"Failed to generate roast: {exc}",
-            flush=True,
-        )
-
-        roast = (
-            "Ai băgat program complet la gaming "
-            "și tot n-ai pontat la un job adevărat."
+    if winner_level == "off":
+        roast = "Carnețelul e închis pentru acest jucător."
+    else:
+        roast = await create_roast(
+            kind="top",
+            task=(
+                "Jucătorul din date e pe LOCUL 1 în clasamentul pentru "
+                f"{PERIOD_LABELS[period]}. Înmânează-i premiul rușinii."
+            ),
+            facts=[
+                f"Nume: {winner_name}",
+                f"Timp jucat {PERIOD_LABELS[period]}: "
+                f"{format_duration(winner_seconds)}",
+                f"Cel mai jucat joc: {winner_top_game}",
+            ],
+            user_ids=[winner_id],
+            level=winner_level,
+            fallback=(
+                "Ai băgat program complet la gaming "
+                "și tot n-ai pontat la un job adevărat."
+            ),
         )
 
     # --------------------------------------

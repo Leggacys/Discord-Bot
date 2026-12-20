@@ -12,10 +12,10 @@ LOCAL_TZ = ZoneInfo(
 )
 
 
-def local_midnight(day) -> datetime:
+def local_time(day, hour: int) -> datetime:
     return datetime.combine(
         day,
-        time(),
+        time(hour),
         LOCAL_TZ,
     ).astimezone(timezone.utc)
 
@@ -47,7 +47,7 @@ def get_period(
         last = (first + timedelta(days=32)).replace(day=1)
         title = "This Month"
 
-    return local_midnight(first), local_midnight(last), title
+    return local_time(first, 0), local_time(last, 0), title
 
 
 def split_by_local_hour(

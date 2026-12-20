@@ -16,6 +16,7 @@ from database.models.pubg_account_model import PubgAccount
 from database.models.pubg_match_model import PubgMatch
 from database.models.pubg_player_match_stat_model import PubgPlayerMatchStat
 from database.models.pubg_announcement_model import PubgAnnouncement
+from database.models.roast_model import RoastLog, RoastSetting
 
 load_dotenv()
 

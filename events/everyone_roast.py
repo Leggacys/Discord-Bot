@@ -1,13 +1,11 @@
-import asyncio
 import os
 import time
 
 import discord
 from discord.ext import commands
 
-from services.roast_service import (
-    generate_everyone_roast,
-)
+from database.repositories.roast_repository import get_roast_levels
+from services.roaster import create_roast
 
 
 WATCH_CHANNEL_ID = int(
@@ -61,27 +59,34 @@ class EveryoneRoastListener(commands.Cog):
         ):
             return
 
+        level = get_roast_levels(
+            [message.author.id]
+        )[message.author.id]
+
+        if level == "off":
+            return
+
         cooldowns[
             message.author.id
         ] = now
 
-        try:
-            roast = await asyncio.to_thread(
-                generate_everyone_roast,
-                username=message.author.display_name,
-                message_content=message.content,
-            )
-
-        except Exception as exc:
-            print(
-                f"Failed to generate @everyone roast: {exc}",
-                flush=True,
-            )
-
-            roast = (
+        roast = await create_roast(
+            kind="everyone",
+            task=(
+                "Persoana din date a deranjat TOT serverul cu @everyone. "
+                "Fă mișto de cât de important a crezut că e mesajul."
+            ),
+            facts=[
+                f"Nume: {message.author.display_name}",
+                f"Mesajul trimis: {message.content!r}",
+            ],
+            user_ids=[message.author.id],
+            level=level,
+            fallback=(
                 "Ai dat @everyone pentru asta? "
                 "Fă ceva cu viața ta, șefule."
-            )
+            ),
+        )
 
         await message.reply(
             roast,

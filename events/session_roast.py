@@ -1,11 +1,10 @@
 import asyncio
 
-import discord
 from discord.ext import commands
 
-from services.roast_service import (
-    generate_group_session_roast,
-)
+from commands.overall_gaming.today import format_duration
+from database.repositories.roast_repository import get_roast_levels
+from services.roaster import create_roast, softest_level
 
 
 BATCH_SECONDS = 120
@@ -17,6 +16,7 @@ batch_task: asyncio.Task | None = None
 async def queue_finished_session(
     bot: commands.Bot,
     *,
+    user_id: int,
     username: str,
     game_name: str,
     duration_seconds: int,
@@ -26,6 +26,7 @@ async def queue_finished_session(
 
     pending_sessions.append(
         {
+            "user_id": user_id,
             "username": username,
             "game_name": game_name,
             "duration_seconds": duration_seconds,
@@ -84,29 +85,54 @@ async def _send_roast(
         )
         return
 
-    try:
-        roast = await asyncio.to_thread(
-            generate_group_session_roast,
-            sessions=sessions,
-        )
+    levels = get_roast_levels(
+        {session["user_id"] for session in sessions}
+    )
 
-    except Exception as exc:
-        print(
-            f"Failed to generate session roast: {exc!r}",
-            flush=True,
-        )
+    sessions = [
+        session
+        for session in sessions
+        if levels[session["user_id"]] != "off"
+    ]
 
-        names = ", ".join(
-            dict.fromkeys(
-                session["username"]
-                for session in sessions
-            )
-        )
+    if not sessions:
+        return
 
-        roast = (
+    user_ids = list(
+        dict.fromkeys(
+            session["user_id"]
+            for session in sessions
+        )
+    )
+
+    names = ", ".join(
+        dict.fromkeys(
+            session["username"]
+            for session in sessions
+        )
+    )
+
+    roast = await create_roast(
+        kind="session",
+        task=(
+            "Sesiunile din date tocmai s-au TERMINAT. Comentează sfârșitul "
+            "turei în maximum 3 propoziții. Dacă sunt mai mulți oameni, "
+            "adresează-te grupului."
+        ),
+        facts=[
+            f"{session['username']}: {session['game_name']}, "
+            f"{format_duration(session['duration_seconds'])}"
+            for session in sessions
+        ],
+        user_ids=user_ids,
+        level=softest_level(
+            levels[user_id] for user_id in user_ids
+        ),
+        fallback=(
             f"{names}: gata tura. "
             "Soarele încă există, puteți verifica."
-        )
+        ),
+    )
 
     await channel.send(
         f"## 💀 Gaming shift finished\n\n{roast}"

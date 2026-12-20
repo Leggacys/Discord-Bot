@@ -24,7 +24,7 @@ from database.repositories.steam_repository import (
     upsert_tracking_state,
 )
 from events import session_roast
-from services import limit_service, roast_service, steam_service
+from services import limit_service, roaster, steam_service
 from services.periods import get_period, split_by_local_hour
 from services.session_sync_service import SessionSyncPoller
 
@@ -212,23 +212,13 @@ class PeriodTests(unittest.TestCase):
 
 
 class RoastTests(unittest.IsolatedAsyncioTestCase):
-    def test_prompt_names_the_period(self):
-        for period, label in roast_service.PERIOD_LABELS.items():
-            with patch.object(roast_service, "client") as client:
-                client.responses.create.return_value.output_text = "x"
-                roast_service.generate_roast(
-                    username="a", total_seconds=3600, top_game="X", period=period
-                )
-                prompt = client.responses.create.call_args.kwargs["input"]
-            self.assertIn(f"Gaming {label}: 1.0 ore", prompt)
-
     async def test_fallback_and_sessions_queued_during_a_roast(self):
         channel = NS(send=AsyncMock())
         bot = NS(get_channel=lambda _: channel)
 
         async def queue(name):
             await session_roast.queue_finished_session(
-                bot, username=name, game_name="X", duration_seconds=60, channel_id=1
+                bot, user_id=1, username=name, game_name="X", duration_seconds=60, channel_id=1
             )
 
         async def send(text):
@@ -241,8 +231,8 @@ class RoastTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(session_roast, "BATCH_SECONDS", 0),
             patch.object(
-                session_roast,
-                "generate_group_session_roast",
+                roaster,
+                "write_roast",
                 side_effect=RuntimeError("openai"),
             ),
         ):

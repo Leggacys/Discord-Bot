@@ -115,7 +115,7 @@ class CommandTests(unittest.IsolatedAsyncioTestCase):
                 "get_all_sessions_between",
                 return_value=[row(1, 2), row(1, 2, "steam")],
             ),
-            patch.object(top, "generate_roast", return_value="roast"),
+            patch.object(top, "create_roast", AsyncMock(return_value="roast")),
         ):
             await top.handle_top(interaction, "today")
         embed = interaction.followup.send.call_args.kwargs["embed"]

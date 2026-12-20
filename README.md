@@ -21,8 +21,18 @@ PUBG matches, and roasts people in Romanian.
 | `/gaming stats` | Detailed statistics |
 | `/gaming top` | Leaderboard and roast |
 | `/gaming limit set`, `show`, `remove` | Daily limit, with a DM when you reach it |
+| `/roast off`, `/roast level` | Turn roasts off or set how hard they are |
 | `/steamlink` | Link a Steam account |
 | `/pubg add_player`, `players`, `stats`, `leaderboard` | PUBG tracking |
+
+## Roasts
+
+Nea Sandu, the disappointed uncle, comments after 1, 2 and 4 hours of play in
+a day, when a session ends, and in a recap of the previous day at 10:00. He
+remembers recent jokes so he does not repeat them.
+
+Run `alembic upgrade head` when updating. Without it, milestone roasts and the
+recap stay off, and `/roast` cannot save settings.
 
 ## Tests
 

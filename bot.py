@@ -19,7 +19,10 @@ from services.pubg_service import (
     get_pubg_config,
 )
 
+from database.repositories.roast_repository import roast_tables_exist
 from services.limit_service import DailyLimitPoller
+from services.milestone_service import MilestonePoller
+from services.recap_service import RecapPoller
 from services.session_sync_service import (
     SessionSyncPoller,
     get_games,
@@ -68,6 +71,10 @@ class GamingTrackerBot(commands.Bot):
         )
 
         await self.load_extension(
+            "commands.roast.commands"
+        )
+
+        await self.load_extension(
             "events.everyone_roast"
         )
 
@@ -76,6 +83,38 @@ class GamingTrackerBot(commands.Bot):
 
         self.daily_limit_poller = DailyLimitPoller(self)
         self.daily_limit_poller.start()
+
+        if not SESSION_ROAST_CHANNEL_ID:
+            print(
+                "Milestone roasts and daily recap disabled. "
+                "Set SESSION_ROAST_CHANNEL_ID to enable them.",
+                flush=True,
+            )
+
+        elif not roast_tables_exist():
+            print(
+                "Milestone roasts and daily recap disabled. "
+                "Run 'alembic upgrade head' and restart the bot.",
+                flush=True,
+            )
+
+        else:
+            self.milestone_poller = MilestonePoller(
+                self,
+                SESSION_ROAST_CHANNEL_ID,
+            )
+            self.milestone_poller.start()
+
+            self.recap_poller = RecapPoller(
+                self,
+                SESSION_ROAST_CHANNEL_ID,
+            )
+            self.recap_poller.start()
+
+            print(
+                "Milestone roasts and daily recap started.",
+                flush=True,
+            )
 
         pubg_config = get_pubg_config()
 
@@ -256,6 +295,7 @@ async def on_presence_update(
 
         await queue_finished_session(
             bot,
+            user_id=after.id,
             username=after.display_name,
             game_name=game,
             duration_seconds=duration_seconds,
