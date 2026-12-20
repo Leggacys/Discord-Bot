@@ -186,6 +186,63 @@ class MilestoneTests(RoastTest):
         self.assertEqual(repo.get_recent_roasts([1]), [])
 
 
+class ShameTests(RoastTest):
+    def setUp(self):
+        super().setUp()
+        repo.set_roast_level(1, "shame")
+        self.member = Member(1)
+        self.guild_bot = self.bot(self.member)
+        self.poller = milestone_service.MilestonePoller(self.guild_bot, 1)
+
+    async def check(self, game="PUBG"):
+        self.member.activities = Member(1, game).activities
+        await self.run_check(milestone_service, self.poller)
+
+    async def test_first_game_of_the_day_is_called_out_once(self):
+        await self.check(None)
+        await self.check()
+        self.send.assert_awaited_once()
+        self.assertIn("<@1>", self.send.await_args.args[0])
+        self.assertEqual(self.pinged(), [1])
+        self.assertIn("Joc deschis acum: PUBG", self.facts())
+        self.assertIn("săptămâna asta", self.facts())
+
+        await self.check(None)
+        await self.check()
+        self.send.assert_awaited_once()
+
+    async def test_restart_while_playing_is_not_a_new_game(self):
+        await self.check()
+        self.send.assert_not_awaited()
+
+    async def test_every_hour_is_announced(self):
+        for hours in (1, 2, 3, 5):
+            with SessionLocal() as session:
+                session.query(models.GameSession).delete()
+                session.commit()
+            self.play(1, hours * 60 + 1)
+            await self.check()
+            await self.check()
+        self.assertEqual(self.send.await_count, 4)
+        self.assertIn("5h", self.write.call_args.kwargs["task"])
+        self.assertEqual(self.write.call_args.kwargs["level"], "shame")
+
+    async def test_other_levels_are_not_called_out_on_start(self):
+        repo.set_roast_level(1, "brutal")
+        await self.check(None)
+        await self.check()
+        self.send.assert_not_awaited()
+
+    def test_personal_facts_are_always_used(self):
+        recent = [("personal", "x")] * 3
+        for _ in range(30):
+            name, _ = roaster.pick_angle(set(), recent, True, "shame")
+            self.assertEqual(name, "personal")
+
+    def test_shame_never_spreads_to_a_group(self):
+        self.assertEqual(roaster.softest_level(["shame", "normal"]), "normal")
+
+
 class RecapTests(RoastTest):
     MORNING = datetime(2026, 1, 6, 8, 5, tzinfo=UTC)  # 10:05 in Romania
 

@@ -32,6 +32,9 @@ Nea Sandu, the disappointed uncle, comments after 1, 2 and 4 hours of play in
 a day, when a session ends, and in a recap of the previous day at 10:00. He
 remembers recent jokes so he does not repeat them.
 
+`/roast level` Shame is for people who want to play less: he calls them out on
+the first game of the day and after every hour, always using their own facts.
+
 Run `alembic upgrade head` when updating. Without it, milestone roasts and the
 recap stay off, and `/roast` cannot save settings.
 

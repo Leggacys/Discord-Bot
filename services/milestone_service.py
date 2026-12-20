@@ -31,7 +31,14 @@ TONES = {
 }
 
 
-def reached_milestone(seconds: float) -> int | None:
+def reached_milestone(
+    seconds: float,
+    level: str = "normal",
+) -> int | None:
+    # People who asked to be shamed hear about every single hour.
+    if level == "shame":
+        return int(seconds // 3600) or None
+
     reached = [
         hours
         for hours in MILESTONE_HOURS
@@ -41,13 +48,34 @@ def reached_milestone(seconds: float) -> int | None:
     return max(reached, default=None)
 
 
+def for_hours(options: dict, hours: int):
+    """Pick the entry for the highest milestone not above hours."""
+    return options[max(key for key in options if key <= hours)]
+
+
+def weekly_fact(user_id: int, now: datetime) -> str:
+    start, end, _ = get_period("week", now)
+    seconds = total_seconds(
+        play_intervals(user_id, start, end, now)
+    )
+
+    return f"Total jucat săptămâna asta: {format_duration(seconds)}"
+
+
 class MilestonePoller:
-    """Roast people while they play, after 1, 2 and 4 hours in a day."""
+    """
+    Roast people while they play, after 1, 2 and 4 hours in a day.
+
+    At the "shame" level it is the first game of the day and every hour.
+    """
 
     def __init__(self, bot: discord.Client, channel_id: int):
         self.bot = bot
         self.channel_id = channel_id
         self.handled: set[str] = set()
+        # Who was playing a minute ago. None until the first check, so a
+        # restart does not look like everyone just opened a game.
+        self.previous: set[int] | None = None
 
     def start(self) -> None:
         self.poll.start()
@@ -67,13 +95,19 @@ class MilestonePoller:
     async def before_poll(self) -> None:
         await self.bot.wait_until_ready()
 
-    def claim(self, user_id: int, day, hours: int) -> int | None:
-        key = f"milestone:{day}:{user_id}:{hours}"
+    def claim(
+        self,
+        user_id: int,
+        day,
+        hours: int,
+        kind: str = "milestone",
+    ) -> int | None:
+        key = f"{kind}:{day}:{user_id}:{hours}"
 
         if key in self.handled:
             return None
 
-        log_id = claim_event(key, "milestone", user_id)
+        log_id = claim_event(key, kind, user_id)
         self.handled.add(key)
 
         return log_id
@@ -89,6 +123,9 @@ class MilestonePoller:
             for member in channel.guild.members
             if not member.bot and (games := get_games(member))
         }
+
+        previous = self.previous
+        self.previous = {member.id for member in playing}
 
         if not playing:
             return
@@ -106,6 +143,25 @@ class MilestonePoller:
             [member.id for member in playing]
         )
 
+        for member in playing:
+            if (
+                levels[member.id] == "shame"
+                and previous is not None
+                and member.id not in previous
+            ):
+                log_id = self.claim(member.id, day, 0, kind="start")
+
+                if log_id is not None:
+                    await self.announce_start(
+                        channel=channel,
+                        member=member,
+                        games=playing[member],
+                        log_id=log_id,
+                        start=start,
+                        end=end,
+                        now=now,
+                    )
+
         played = {
             member: total_seconds(
                 play_intervals(member.id, start, end, now)
@@ -115,7 +171,10 @@ class MilestonePoller:
         }
 
         for member, seconds in played.items():
-            hours = reached_milestone(seconds)
+            hours = reached_milestone(
+                seconds,
+                levels[member.id],
+            )
 
             if hours is None:
                 continue
@@ -132,7 +191,8 @@ class MilestonePoller:
                     friend is not member
                     and playing[friend] & playing[member]
                     and reached_milestone(
-                        friend_seconds + GROUP_SECONDS
+                        friend_seconds + GROUP_SECONDS,
+                        levels[friend.id],
                     ) == hours
                 ):
                     friend_log_id = self.claim(friend.id, day, hours)
@@ -152,6 +212,52 @@ class MilestonePoller:
                 now=now,
             )
 
+    async def announce_start(
+        self,
+        *,
+        channel,
+        member,
+        games: set[str],
+        log_id: int,
+        start: datetime,
+        end: datetime,
+        now: datetime,
+    ) -> None:
+        facts = build_player_facts(
+            user_id=member.id,
+            name=member.display_name,
+            start=start,
+            end=end,
+            now=now,
+        )
+
+        roast = await create_roast(
+            kind="start",
+            task=(
+                "Jucătorul din date tocmai a DESCHIS primul joc de azi. "
+                "Prinde-l în fapt, înainte să apuce să se joace, și fă-l "
+                "să-i fie rușine că a ales asta."
+            ),
+            facts=[
+                f"Ora locală acum: {now.astimezone(LOCAL_TZ):%H:%M}",
+                f"Joc deschis acum: {', '.join(sorted(games))}",
+                *facts.lines,
+                weekly_fact(member.id, now),
+            ],
+            players={member.id: member.display_name},
+            level="shame",
+            fallback=(
+                "Te-am văzut. Închide jocul și fă întâi ce ți-ai promis."
+            ),
+            special_angles=facts.angles,
+            log_ids={member.id: log_id},
+        )
+
+        await channel.send(
+            f"👀 {member.mention}\n{roast}",
+            allowed_mentions=ping_only([member.id]),
+        )
+
     async def announce(
         self,
         *,
@@ -166,7 +272,7 @@ class MilestonePoller:
         lines = [
             f"Ora locală acum: {now.astimezone(LOCAL_TZ):%H:%M}",
             "Ce se putea face util în timpul ăsta: "
-            + random.choice(USEFUL_THINGS[hours]),
+            + random.choice(for_hours(USEFUL_THINGS, hours)),
         ]
         angles = set()
         headers = []
@@ -180,6 +286,10 @@ class MilestonePoller:
                 now=now,
             )
             lines.extend(facts.lines)
+
+            if level == "shame":
+                lines.append(weekly_fact(member.id, now))
+
             angles |= facts.angles
             headers.append(
                 f"{member.mention} "
@@ -198,7 +308,7 @@ class MilestonePoller:
             task=(
                 f"{target} S-a trecut de pragul de {hours}h de joc azi. "
                 "Întrerupe jocul și amintește că putea ieși ceva util din "
-                f"timpul ăsta. {TONES[hours]}"
+                f"timpul ăsta. {for_hours(TONES, hours)}"
             ),
             facts=lines,
             players={

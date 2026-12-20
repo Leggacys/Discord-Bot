@@ -17,6 +17,10 @@ ANGLES = {
     "documentary": "Comentează ca într-un documentar despre natură.",
     "future": "Imaginează-ți cum povestește asta nepoților peste 40 de ani.",
     "official": "Formulează ca un act oficial absurd de la primărie.",
+    "applause": (
+        "Prefă-te uimit și felicită-l ironic pentru încă niște ore jucate, "
+        "apoi «ce surpriză» că nimic altceva nu s-a schimbat."
+    ),
     "useful": "Compară timpul jucat cu ceva util, dar banal, de făcut.",
 }
 
@@ -50,7 +54,22 @@ PERSONAL = (
 # How often a joke is built around a personal fact, when there is one.
 PERSONAL_CHANCE = 0.6
 
-SOFTNESS = ["soft", "normal", "brutal"]
+# One is picked at random, otherwise every joke opens the same way.
+SHAME_STYLES = [
+    "Începe cu «Uau, încă...» și orele, apoi «Ce surpriză că...» și ce "
+    "nu a realizat.",
+    "Începe cu orele, sec, apoi întreabă-l cum se simte să fie tot sărac.",
+    "Începe cu «Stai, lasă-mă să ghicesc» și ghicește ce n-a făcut azi.",
+    "Prefă-te impresionat de programul lui, apoi enumeră scurt ce are "
+    "de arătat pentru el: nimic.",
+    "Pune-l față în față cu ce-și spune singur că vrea și arată-i că "
+    "minte. Termină cu cât de sărac rămâne așa.",
+    "Vorbește ca și cum ai fi renunțat la el și nici nu te mai miri.",
+    "Felicită-l ironic pentru recordul de ore, apoi spune-i cine îl "
+    "depășește între timp: toți ceilalți.",
+]
+
+SOFTNESS = ["soft", "normal", "brutal", "shame"]
 
 
 def ping_only(user_ids) -> discord.AllowedMentions:
@@ -71,7 +90,12 @@ def pick_angle(
     special: set[str],
     recent: list[tuple[str | None, str]],
     personal: bool = False,
+    level: str = "normal",
 ) -> tuple[str, str]:
+    # People who asked to be shamed always get the personal version.
+    if personal and level == "shame":
+        return "personal", f"{PERSONAL} {random.choice(SHAME_STYLES)}"
+
     last_angle = recent[0][0] if recent else None
 
     if (
@@ -155,6 +179,7 @@ async def create_roast(
         special_angles or set(),
         recent,
         personal=bool(personal_facts),
+        level=level,
     )
 
     try:

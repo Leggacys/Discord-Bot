@@ -55,6 +55,17 @@ LEVELS = {
         "și fără să îndulcești finalul, "
         "cu înjurături moderate permise."
     ),
+    "shame": (
+        "Rușine: omul a cerut singur să fie făcut praf pentru cât se joacă. "
+        "Fii sarcastic și crud, cu uimire prefăcută și felicitări otrăvite: "
+        "te miri teatral că a mai pierdut niște ore, apoi «ce surpriză» că "
+        "e tot în același loc în viață: tot fără ce spune că vrea, tot "
+        "sărac, tot cu planuri. Leagă direct orele de ce NU a realizat. "
+        "Nu folosi «airdrop», «lobby» sau alte metafore din jocuri. "
+        "Propoziții scurte, ca o palmă, fără metafore lungi. Înjurături "
+        "moderate permise. Maximum 3 propoziții, iar ultima e un ordin "
+        "foarte scurt: ce să facă ACUM."
+    ),
 }
 
 PERIOD_LABELS = {
