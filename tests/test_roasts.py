@@ -412,7 +412,7 @@ class TopCardTests(RoastTest):
             guild=NS(get_member=members.get),
             response=AsyncMock(), followup=AsyncMock(),
         )
-        self.write.side_effect = lambda **_: "one\n\ntwo"
+        self.write.side_effect = lambda **_: "Ai 1.5 ore, nu? Șterge jocul. Gata!"
         start = now - timedelta(hours=2)
         with (
             patch.object(top, "get_all_sessions_between", return_value=rows),
@@ -431,9 +431,12 @@ class TopCardTests(RoastTest):
         self.assertIn(f"`{'█' * 6}{'░' * 6}` PUBG", entries[1])
         self.assertIn(f"`█{'░' * 11}`", entries[2])
         self.assertIn("`4.` **<@4>**", entries[3])
-        field, = embed.fields
+        field, verdict = embed.fields
         self.assertTrue(field.name.endswith("Month: user1"))
-        self.assertEqual(field.value, "75% Dota 2\n> one\n> two")
+        self.assertEqual(field.value, "75% Dota 2")
+        self.assertEqual(
+            verdict.value, "Ai 1.5 ore, nu?\n\nȘterge jocul.\n\nGata!"
+        )
         self.assertEqual(embed.thumbnail.url, "https://example.com/a.png")
         self.assertIn("Total grup: 1h 32m", embed.footer.text)
 

@@ -1,3 +1,4 @@
+import re
 from collections import defaultdict
 from datetime import datetime, timezone
 
@@ -31,6 +32,18 @@ def build_bar(seconds: float, longest: float) -> str:
     filled = max(1, round(BAR_LENGTH * seconds / longest))
 
     return "█" * filled + "░" * (BAR_LENGTH - filled)
+
+
+def split_sentences(text: str) -> str:
+    """Put every sentence in its own paragraph, so it is easy to read."""
+    sentences = re.split(
+        r"(?<=[.!?…])\s+(?=[^\W\d_a-zăâîșț]|[„«\"])|\n+",
+        text.strip(),
+    )
+
+    return "\n\n".join(
+        sentence.strip() for sentence in sentences if sentence.strip()
+    )
 
 
 def get_top_game(games: dict[str, float]) -> tuple[str, float]:
@@ -228,13 +241,16 @@ async def handle_top(
         )
 
     share = round(100 * winner_top_game_seconds / winner_seconds)
-    quote = "\n".join(
-        f"> {line}" for line in roast.splitlines() if line.strip()
-    )
 
     embed.add_field(
         name=f"{award_title}: {winner_name}" if winner_member else award_title,
-        value=f"{share}% {winner_top_game}\n{quote}"[:1024],
+        value=f"{share}% {winner_top_game}",
+        inline=False,
+    )
+
+    embed.add_field(
+        name="🍺 Verdict",
+        value=split_sentences(roast)[:1024],
         inline=False,
     )
 
