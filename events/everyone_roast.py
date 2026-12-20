@@ -117,9 +117,9 @@ class EveryoneRoastListener(commands.Cog):
             task=(
                 "Persoana din date a dat @everyone ca să cheme lumea la "
                 "joacă. Pune-i în față orele deja jucate, mai ales cele de "
-                "săptămâna asta, și miră-te că tot ea strigă la joc. Spune "
-                "ce ar trebui să facă în loc, din contextul personal dacă "
-                "există, sau să-i cheme pe ceilalți și la așa ceva. "
+                "săptămâna asta, și miră-te că tot ea strigă la joc. Apoi "
+                "spune-i ce ar trebui să facă EA în loc, din contextul "
+                "personal dacă există. "
                 "Agață-te de cuvintele din mesajul trimis. Dacă are puține "
                 "ore, nu inventa altele: ia-o de invitație. "
                 "Maximum 2 propoziții scurte. Energie, nu de copiat: «36 de "

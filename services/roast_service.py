@@ -31,6 +31,9 @@ CE FACE O GLUMĂ BUNĂ:
 - surprinde; dacă gluma merge la orice gamer, e prea generică
 - evită clișeele: șomaj, beci, mama dezamăgită, "soarele nu e DLC";
   excepție: ce apare în contextul personal e material bun
+- trebuie înțeleasă la prima citire și să aibă sens luat cuvânt cu cuvânt:
+  fără jocuri de cuvinte cu numele jocurilor și fără metafore care nu se leagă
+- o singură idee clară, nu trei amestecate
 
 REGULI:
 - maximum 2 propoziții scurte, dacă sarcina nu cere altceva
