@@ -3,18 +3,26 @@ from openai import OpenAI
 
 client = OpenAI()
 
+PERIOD_LABELS = {
+    "today": "azi",
+    "week": "săptămâna asta",
+    "month": "luna asta",
+}
+
 
 def generate_roast(
     *,
     username: str,
     total_seconds: float,
     top_game: str,
+    period: str,
 ) -> str:
     hours = total_seconds / 3600
+    period_label = PERIOD_LABELS[period]
 
     prompt = f"""
 Nume: {username}
-Gaming azi: {hours:.1f} ore
+Gaming {period_label}: {hours:.1f} ore
 Cel mai jucat joc: {top_game}
 
 Scrie UN SINGUR roast scurt în LIMBA ROMÂNĂ,
@@ -33,6 +41,7 @@ STIL:
 - vorbește direct cu persoana
 - roast-ul trebuie să aibă legătură cu numărul de ore jucate
   și/sau jocul jucat
+- orele sunt pentru perioada "{period_label}", nu pentru altă perioadă
 
 TEME PE CARE LE POȚI FOLOSI:
 - "fă ceva cu viața ta"
@@ -53,7 +62,7 @@ EXEMPLE DE ENERGIE, NU LE COPIA EXACT:
 - "Fă ceva cu viața ta, alcoolicule."
 - "Te-o dat mă-ta afară din casă și tu tot ai găsit Wi-Fi să bagi 8 ore de PUBG."
 - "Du-te la dezalcoolizare lmao, că Steam-ul tău deja cere ajutor."
-- "La câte ore ai băgat azi, mâine te sună direct agenția de șomaj să vadă dacă mai trăiești."
+- "La câte ore ai băgat, mâine te sună direct agenția de șomaj să vadă dacă mai trăiești."
 - "Fratele meu, soarele nu e DLC, poți să ieși și afară."
 
 IMPORTANT:

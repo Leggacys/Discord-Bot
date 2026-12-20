@@ -1,12 +1,6 @@
 from datetime import datetime
 
-
-def normalize_game_name(name: str) -> str:
-    """Match names that differ only by case, spacing or trademark signs."""
-    for symbol in "™®©":
-        name = name.replace(symbol, "")
-
-    return " ".join(name.split()).casefold()
+from services.game_names import normalize_game_name
 
 
 def build_play_intervals(

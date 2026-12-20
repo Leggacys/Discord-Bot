@@ -8,6 +8,7 @@ from commands.overall_gaming.today import format_duration
 from database.repositories.game_session_repository import (
     get_sessions_between,
 )
+from services.periods import get_period, split_by_local_hour
 
 
 def add_session_to_hours(
@@ -15,27 +16,11 @@ def add_session_to_hours(
     session_start: datetime,
     session_end: datetime,
 ) -> None:
-    current = session_start
-
-    while current < session_end:
-        next_hour = current.replace(
-            minute=0,
-            second=0,
-            microsecond=0,
-        ) + timedelta(hours=1)
-
-        chunk_end = min(
-            next_hour,
-            session_end,
-        )
-
-        seconds = (
-            chunk_end - current
-        ).total_seconds()
-
-        hour_totals[current.hour] += seconds
-
-        current = chunk_end
+    for local, seconds in split_by_local_hour(
+        session_start,
+        session_end,
+    ):
+        hour_totals[local.hour] += seconds
 
 
 def add_session_to_days(
@@ -43,70 +28,25 @@ def add_session_to_days(
     session_start: datetime,
     session_end: datetime,
 ) -> None:
-    current = session_start
-
-    while current < session_end:
-        next_day = (
-            current.replace(
-                hour=0,
-                minute=0,
-                second=0,
-                microsecond=0,
-            )
-            + timedelta(days=1)
-        )
-
-        chunk_end = min(
-            next_day,
-            session_end,
-        )
-
-        seconds = (
-            chunk_end - current
-        ).total_seconds()
-
-        day_totals[
-            current.date()
-        ] += seconds
-
-        current = chunk_end
-
+    for local, seconds in split_by_local_hour(
+        session_start,
+        session_end,
+    ):
+        day_totals[local.date()] += seconds
 
 
 def calculate_late_night_seconds(
     session_start: datetime,
     session_end: datetime,
 ) -> float:
-    total = 0.0
-    current = session_start
-
-    while current < session_end:
-        next_hour = (
-            current.replace(
-                minute=0,
-                second=0,
-                microsecond=0,
-            )
-            + timedelta(hours=1)
-        )
-
-        chunk_end = min(
-            next_hour,
+    return sum(
+        seconds
+        for local, seconds in split_by_local_hour(
+            session_start,
             session_end,
         )
-
-        if (
-            current.hour >= 22
-            or current.hour < 5
-        ):
-            total += (
-                chunk_end - current
-            ).total_seconds()
-
-        current = chunk_end
-
-    return total
-
+        if local.hour >= 22 or local.hour < 5
+    )
 
 
 def merge_session_intervals(
@@ -253,59 +193,10 @@ async def handle_stats(
     )
 
 
-    if period == "today":
-        start = now.replace(
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0,
-        )
-
-        end = now
-        title = "Today"
-
-    elif period == "week":
-        start = (
-            now
-            - timedelta(
-                days=now.weekday()
-            )
-        ).replace(
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0,
-        )
-
-        end = (
-            start
-            + timedelta(days=7)
-        )
-
-        title = "This Week"
-
-    else:
-        start = now.replace(
-            day=1,
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0,
-        )
-
-        if start.month == 12:
-            end = start.replace(
-                year=start.year + 1,
-                month=1,
-            )
-
-        else:
-            end = start.replace(
-                month=start.month + 1,
-            )
-
-        title = "This Month"
-
+    start, end, title = get_period(
+        period,
+        now,
+    )
 
     rows = get_sessions_between(
         interaction.user.id,

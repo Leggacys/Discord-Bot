@@ -1,14 +1,14 @@
+"""Manual check: python test_steam.py <SteamID64>"""
 import asyncio
+import sys
 
 from services.steam_service import (
     get_recently_played_games,
 )
 
 
-async def main():
-    games = await get_recently_played_games(
-        "76561198391836662"
-    )
+async def main(steam_id: str):
+    games = await get_recently_played_games(steam_id)
 
     if not games:
         print("No games returned.")
@@ -16,11 +16,15 @@ async def main():
 
     for game in games:
         print(
-            game.get("name"),
+            game["game_name"],
             "-",
-            game.get("playtime_forever"),
+            game["playtime_forever"],
             "minutes total",
         )
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+
+    asyncio.run(main(sys.argv[1]))

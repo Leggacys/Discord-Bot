@@ -19,6 +19,11 @@ from services.pubg_service import (
     get_pubg_config,
 )
 
+from services.limit_service import DailyLimitPoller
+from services.session_sync_service import (
+    SessionSyncPoller,
+    get_games,
+)
 from services.steam_service import (
     SteamPlaytimePoller,
     get_steam_config,
@@ -31,10 +36,7 @@ TOKEN = os.getenv("DISCORD_TOKEN")
 GUILD_ID = os.getenv("DISCORD_GUILD_ID")
 
 SESSION_ROAST_CHANNEL_ID = int(
-    os.getenv(
-        "SESSION_ROAST_CHANNEL_ID",
-        "0",
-    )
+    os.getenv("SESSION_ROAST_CHANNEL_ID") or "0"
 )
 
 if not TOKEN:
@@ -48,18 +50,6 @@ if not GUILD_ID:
     )
 
 GUILD_ID = int(GUILD_ID)
-
-
-def get_games(
-    member: discord.Member,
-) -> set[str]:
-    return {
-        activity.name
-        for activity in member.activities
-        if activity.type
-        == discord.ActivityType.playing
-        and activity.name
-    }
 
 
 class GamingTrackerBot(commands.Bot):
@@ -80,6 +70,12 @@ class GamingTrackerBot(commands.Bot):
         await self.load_extension(
             "events.everyone_roast"
         )
+
+        self.session_sync_poller = SessionSyncPoller(self)
+        self.session_sync_poller.start()
+
+        self.daily_limit_poller = DailyLimitPoller(self)
+        self.daily_limit_poller.start()
 
         pubg_config = get_pubg_config()
 
@@ -174,6 +170,8 @@ intents.message_content = True
 bot = GamingTrackerBot(
     command_prefix="!",
     intents=intents,
+    # AI-written text must never be able to ping anyone.
+    allowed_mentions=discord.AllowedMentions.none(),
 )
 
 

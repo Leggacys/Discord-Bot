@@ -44,16 +44,31 @@ async def _flush_batch(
 ):
     global pending_sessions
 
-    await asyncio.sleep(
-        BATCH_SECONDS
-    )
+    # Sessions can finish while a roast is being generated.
+    while pending_sessions:
+        await asyncio.sleep(
+            BATCH_SECONDS
+        )
 
-    sessions = pending_sessions
-    pending_sessions = []
+        sessions = pending_sessions
+        pending_sessions = []
 
-    if not sessions:
-        return
+        try:
+            await _send_roast(
+                bot,
+                sessions,
+            )
+        except Exception as exc:
+            print(
+                f"Failed to send session roast: {exc!r}",
+                flush=True,
+            )
 
+
+async def _send_roast(
+    bot: commands.Bot,
+    sessions: list[dict],
+):
     channel_id = sessions[0][
         "channel_id"
     ]
@@ -63,12 +78,35 @@ async def _flush_batch(
     )
 
     if channel is None:
+        print(
+            f"Session roast channel not found: {channel_id}",
+            flush=True,
+        )
         return
 
-    roast = await asyncio.to_thread(
-        generate_group_session_roast,
-        sessions=sessions,
-    )
+    try:
+        roast = await asyncio.to_thread(
+            generate_group_session_roast,
+            sessions=sessions,
+        )
+
+    except Exception as exc:
+        print(
+            f"Failed to generate session roast: {exc!r}",
+            flush=True,
+        )
+
+        names = ", ".join(
+            dict.fromkeys(
+                session["username"]
+                for session in sessions
+            )
+        )
+
+        roast = (
+            f"{names}: gata tura. "
+            "Soarele încă există, puteți verifica."
+        )
 
     await channel.send(
         f"## 💀 Gaming shift finished\n\n{roast}"

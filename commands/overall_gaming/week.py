@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import discord
 
@@ -10,6 +10,7 @@ from commands.overall_gaming.today import (
 from database.repositories.game_session_repository import (
     get_sessions_between,
 )
+from services.periods import get_period
 
 
 async def handle_week(
@@ -21,21 +22,9 @@ async def handle_week(
         timezone.utc
     )
 
-    start = (
-        now
-        - timedelta(
-            days=now.weekday()
-        )
-    ).replace(
-        hour=0,
-        minute=0,
-        second=0,
-        microsecond=0,
-    )
-
-    end = (
-        start
-        + timedelta(days=7)
+    start, end, _ = get_period(
+        "week",
+        now,
     )
 
     rows = await asyncio.to_thread(

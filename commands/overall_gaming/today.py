@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import discord
 
@@ -7,6 +7,7 @@ from commands.overall_gaming.intervals import build_play_intervals
 from database.repositories.game_session_repository import (
     get_sessions_between,
 )
+from services.periods import get_period
 
 
 def format_duration(seconds: int | float) -> str:
@@ -78,16 +79,9 @@ async def handle_today(
         timezone.utc
     )
 
-    start = now.replace(
-        hour=0,
-        minute=0,
-        second=0,
-        microsecond=0,
-    )
-
-    end = (
-        start
-        + timedelta(days=1)
+    start, end, _ = get_period(
+        "today",
+        now,
     )
 
     rows = get_sessions_between(

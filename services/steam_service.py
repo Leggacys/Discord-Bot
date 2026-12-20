@@ -19,6 +19,9 @@ load_dotenv()
 
 BASE_URL = "https://api.steampowered.com"
 
+# Larger jumps are counter corrections, not one stretch of play.
+MAX_DELTA_MINUTES = 12 * 60
+
 
 @dataclass
 class SteamConfig:
@@ -317,7 +320,7 @@ class SteamPlaytimePoller:
                 if delta_minutes <= 0:
                     continue
 
-                if delta_minutes > 30:
+                if delta_minutes > MAX_DELTA_MINUTES:
                     print(
                         f"Suspicious Steam delta ignored: "
                         f"{username} / "

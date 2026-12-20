@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from database.database import SessionLocal
@@ -106,6 +106,16 @@ def set_user_steam_id(
 
         if user is None:
             return False
+
+        if user.steam_id != steam_id:
+            # Baselines from another account would look like new playtime.
+            session.execute(
+                delete(SteamTrackingState)
+                .where(
+                    SteamTrackingState.discord_user_id
+                    == discord_user_id
+                )
+            )
 
         user.steam_id = steam_id
 

@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import asyncio
 import discord
@@ -9,7 +9,15 @@ from commands.overall_gaming.today import format_duration
 from database.repositories.game_session_repository import (
     get_all_sessions_between,
 )
+from services.periods import get_period
 from services.roast_service import generate_roast
+
+
+AWARD_TITLES = {
+    "today": "💀 Degenerate of the Day",
+    "week": "💀 Degenerate of the Week",
+    "month": "💀 Degenerate of the Month",
+}
 
 
 async def handle_top(
@@ -26,70 +34,12 @@ async def handle_top(
     # Period
     # --------------------------------------
 
-    if period == "today":
-        start = now.replace(
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0,
-        )
+    start, end, title = get_period(
+        period,
+        now,
+    )
 
-        end = (
-            start
-            + timedelta(days=1)
-        )
-
-        title = "Today"
-        award_title = (
-            "💀 Degenerate of the Day"
-        )
-
-    elif period == "week":
-        start = (
-            now
-            - timedelta(
-                days=now.weekday()
-            )
-        ).replace(
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0,
-        )
-
-        end = (
-            start
-            + timedelta(days=7)
-        )
-
-        title = "This Week"
-        award_title = (
-            "💀 Degenerate of the Week"
-        )
-
-    else:
-        start = now.replace(
-            day=1,
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0,
-        )
-
-        if start.month == 12:
-            end = start.replace(
-                year=start.year + 1,
-                month=1,
-            )
-        else:
-            end = start.replace(
-                month=start.month + 1,
-            )
-
-        title = "This Month"
-        award_title = (
-            "💀 Degenerate of the Month"
-        )
+    award_title = AWARD_TITLES[period]
 
     # --------------------------------------
     # Fetch sessions
@@ -261,6 +211,7 @@ async def handle_top(
             username=winner_name,
             total_seconds=winner_seconds,
             top_game=winner_top_game,
+            period=period,
         )
 
     except Exception as exc:

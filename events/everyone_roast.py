@@ -11,7 +11,7 @@ from services.roast_service import (
 
 
 WATCH_CHANNEL_ID = int(
-    os.getenv("ROAST_CHANNEL_ID", "0")
+    os.getenv("ROAST_CHANNEL_ID") or "0"
 )
 
 COOLDOWN_SECONDS = 60
