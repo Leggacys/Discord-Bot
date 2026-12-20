@@ -124,7 +124,10 @@ async def _send_roast(
             f"{format_duration(session['duration_seconds'])}"
             for session in sessions
         ],
-        user_ids=user_ids,
+        players={
+            session["user_id"]: session["username"]
+            for session in sessions
+        },
         level=softest_level(
             levels[user_id] for user_id in user_ids
         ),

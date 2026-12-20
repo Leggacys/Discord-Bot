@@ -258,7 +258,7 @@ class FactTests(RoastTest):
 class RoasterTests(RoastTest):
     async def make(self, user_ids=(1,)):
         return await roaster.create_roast(
-            kind="top", task="t", facts=["f"], user_ids=list(user_ids),
+            kind="top", task="t", facts=["f"], players={i: f"user{i}" for i in user_ids},
             level="normal", fallback="fallback",
         )
 
@@ -334,6 +334,85 @@ class TagTests(RoastTest):
         self.assertEqual(self.pinged(), [9])
 
 
+class FactCommandTests(RoastTest):
+    def interaction(self, user_id):
+        return NS(
+            user=NS(id=user_id, display_name=f"user{user_id}"),
+            response=AsyncMock(),
+        )
+
+    async def call(self, command, user_id, *args):
+        interaction = self.interaction(user_id)
+        await command.callback(None, interaction, *args)
+        sent = interaction.response.send_message.await_args
+        self.assertTrue(sent.kwargs["ephemeral"])
+        embed = sent.kwargs.get("embed")
+        return embed.description if embed else sent.args[0]
+
+    async def test_add_list_and_remove(self):
+        target = Member(2)
+        reply = await self.call(RoastCommand.fact_add, 1, target, "moare  primul")
+        self.assertIn("moare primul", reply)
+        await self.call(RoastCommand.fact_add, 3, target, "always late")
+
+        # Others see only what they added, the target sees everything.
+        self.assertNotIn("late", await self.call(RoastCommand.fact_list, 1, target))
+        own = await self.call(RoastCommand.fact_list, 2)
+        self.assertIn("moare primul", own)
+        self.assertIn("always late", own)
+
+        first, second = [f.id for f in repo.list_roast_facts(2)]
+        self.assertIn("❌", await self.call(RoastCommand.fact_remove, 1, second))
+        self.assertIn("✅", await self.call(RoastCommand.fact_remove, 1, first))
+        self.assertIn("✅", await self.call(RoastCommand.fact_remove, 2, second))
+        self.assertEqual(repo.list_roast_facts(2), [])
+
+    async def test_add_is_refused(self):
+        repo.set_roast_level(2, "off")
+        self.assertIn("❌", await self.call(RoastCommand.fact_add, 1, Member(2), "abc"))
+        for number in range(repo.MAX_FACTS + 1):
+            reply = await self.call(
+                RoastCommand.fact_add, 1, Member(3), f"fact {number}"
+            )
+        self.assertIn("❌", reply)
+        self.assertEqual(len(repo.list_roast_facts(3)), repo.MAX_FACTS)
+
+
+class PersonalRoastTests(RoastTest):
+    async def make(self, players):
+        await roaster.create_roast(
+            kind="top", task="t", facts=["f"], players=players,
+            level="normal", fallback="x",
+        )
+        return self.write.call_args.kwargs
+
+    def add(self, user_id, *facts):
+        for fact in facts:
+            repo.add_roast_fact(user_id=user_id, added_by=9, fact=fact)
+
+    async def test_personal_angle_is_used_but_not_twice_in_a_row(self):
+        self.add(1, "A", "B", "C")
+        with patch.object(roaster, "PERSONAL_CHANCE", 1):
+            first = await self.make({1: "Ana"})
+            second = await self.make({1: "Ana"})
+        self.assertEqual(first["angle"], roaster.PERSONAL)
+        self.assertEqual(len(first["facts"]), 3)
+        self.assertIn("despre Ana", first["facts"][1])
+        self.assertNotEqual(second["angle"], roaster.PERSONAL)
+
+    async def test_group_gets_one_fact_each(self):
+        self.add(1, "A", "B")
+        self.add(2, "C", "D")
+        facts = (await self.make({1: "Ana", 2: "Dan", 3: "Ion"}))["facts"]
+        self.assertEqual(len(facts), 3)
+
+    async def test_without_facts_nothing_changes(self):
+        with patch.object(roaster, "PERSONAL_CHANCE", 1):
+            sent = await self.make({1: "Ana"})
+        self.assertEqual(sent["facts"], ["f"])
+        self.assertNotEqual(sent["angle"], roaster.PERSONAL)
+
+
 class SettingTests(RoastTest):
     async def test_commands_save_the_level(self):
         interaction = NS(user=NS(id=5), response=AsyncMock())
@@ -381,21 +460,24 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(repo.get_roast_levels([1]), {1: "normal"})
         with patch.object(roaster, "write_roast", return_value="joke"):
             text = await roaster.create_roast(
-                kind="top", task="t", facts=[], user_ids=[1],
+                kind="top", task="t", facts=[], players={1: "a"},
                 level="normal", fallback="fallback",
             )
         self.assertEqual(text, "joke")
 
-    def test_migration_matches_the_models(self):
-        path = (
-            Path(__file__).parent.parent
-            / "migrations/versions/8d1f6a2c7b30_add_roast_memory.py"
-        )
+    def test_migrations_match_the_models(self):
+        for file_name, names in (
+            ("8d1f6a2c7b30_add_roast_memory.py", {"roast_settings", "roast_logs"}),
+            ("a3c5e7f91b24_add_roast_facts.py", {"roast_facts"}),
+        ):
+            with self.subTest(file_name):
+                self.check_migration(file_name, names)
+
+    def check_migration(self, file_name, names):
+        path = Path(__file__).parent.parent / "migrations/versions" / file_name
         spec = importlib.util.spec_from_file_location("migration", path)
         migration = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(migration)
-
-        names = {"roast_settings", "roast_logs"}
 
         def only_roasts(item, name, kind, reflected, compare_to):
             table = item if kind == "table" else item.table

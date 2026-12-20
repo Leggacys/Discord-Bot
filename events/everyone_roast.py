@@ -80,7 +80,7 @@ class EveryoneRoastListener(commands.Cog):
                 f"Nume: {message.author.display_name}",
                 f"Mesajul trimis: {message.content!r}",
             ],
-            user_ids=[message.author.id],
+            players={message.author.id: message.author.display_name},
             level=level,
             fallback=(
                 "Ai dat @everyone pentru asta? "

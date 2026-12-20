@@ -22,6 +22,7 @@ PUBG matches, and roasts people in Romanian.
 | `/gaming top` | Leaderboard and roast |
 | `/gaming limit set`, `show`, `remove` | Daily limit, with a DM when you reach it |
 | `/roast off`, `/roast level` | Turn roasts off or set how hard they are |
+| `/roast fact add`, `list`, `remove` | True things Nea Sandu may use about someone |
 | `/steamlink` | Link a Steam account |
 | `/pubg add_player`, `players`, `stats`, `leaderboard` | PUBG tracking |
 

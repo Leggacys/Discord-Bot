@@ -32,6 +32,8 @@ CE FACE O GLUMĂ BUNĂ:
 REGULI:
 - maximum 2 propoziții scurte, dacă sarcina nu cere altceva
 - folosește numai cifrele din date; nu inventa și nu recalcula
+- dacă există context personal, e adevărat și ai voie să-l folosești fără
+  milă, dar nu adăuga detalii personale care nu sunt în date
 - nu afirma ca fapt că cineva are o dependență, o boală sau probleme reale
 - fără glume despre alcool, aspect fizic, familie decedată sau clase protejate
 - fără amenințări

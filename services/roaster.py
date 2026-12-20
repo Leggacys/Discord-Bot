@@ -5,6 +5,7 @@ import discord
 
 from database.repositories.roast_repository import (
     get_recent_roasts,
+    list_roast_facts,
     save_roast,
 )
 from services.roast_service import write_roast
@@ -40,6 +41,15 @@ COMPLIMENT = (
     "dar otrăvește-l la final."
 )
 
+PERSONAL = (
+    "Lovește unde doare: construiește toată gluma în jurul contextului "
+    "personal și leagă-l de ce a jucat. Cât mai specific, ca o glumă pe "
+    "care o înțelege doar gașca."
+)
+
+# How often a joke is built around a personal fact, when there is one.
+PERSONAL_CHANCE = 0.6
+
 SOFTNESS = ["soft", "normal", "brutal"]
 
 
@@ -60,7 +70,17 @@ def softest_level(levels) -> str:
 def pick_angle(
     special: set[str],
     recent: list[tuple[str | None, str]],
+    personal: bool = False,
 ) -> tuple[str, str]:
+    last_angle = recent[0][0] if recent else None
+
+    if (
+        personal
+        and last_angle != "personal"
+        and random.random() < PERSONAL_CHANCE
+    ):
+        return "personal", PERSONAL
+
     if random.random() < 0.05:
         return "compliment", COMPLIMENT
 
@@ -79,20 +99,49 @@ def pick_angle(
     return name, options[name]
 
 
+def pick_personal_facts(players: dict[int, str]) -> list[str]:
+    """A few random facts, so the same one is not used every time."""
+    per_player = 2 if len(players) == 1 else 1
+    lines = []
+
+    try:
+        for user_id, name in players.items():
+            facts = [item.fact for item in list_roast_facts(user_id)]
+
+            lines.extend(
+                f"Context personal adevărat despre {name}: {fact}"
+                for fact in random.sample(
+                    facts,
+                    min(per_player, len(facts)),
+                )
+            )
+    except Exception as exc:
+        print(
+            f"Roast facts unavailable: {type(exc).__name__}",
+            flush=True,
+        )
+
+    return lines
+
+
 async def create_roast(
     *,
     kind: str,
     task: str,
     facts: list[str],
-    user_ids: list[int],
+    players: dict[int, str],
     level: str,
     fallback: str,
     special_angles: set[str] | None = None,
     log_ids: dict[int, int] | None = None,
 ) -> str:
-    """Write a roast that avoids recent ones. Never raises."""
+    """
+    Write a roast that avoids recent ones. Never raises.
+
+    players maps the Discord ids of the roasted people to their names.
+    """
     try:
-        recent = get_recent_roasts(user_ids)
+        recent = get_recent_roasts(players)
     except Exception as exc:
         print(
             f"Roast memory unavailable: {type(exc).__name__}",
@@ -100,13 +149,19 @@ async def create_roast(
         )
         recent = []
 
-    angle_name, angle = pick_angle(special_angles or set(), recent)
+    personal_facts = pick_personal_facts(players)
+
+    angle_name, angle = pick_angle(
+        special_angles or set(),
+        recent,
+        personal=bool(personal_facts),
+    )
 
     try:
         text = await asyncio.to_thread(
             write_roast,
             task=task,
-            facts=facts,
+            facts=[*facts, *personal_facts],
             level=level,
             angle=angle,
             previous=[content for _, content in recent],
@@ -119,7 +174,7 @@ async def create_roast(
         return fallback
 
     try:
-        for user_id in user_ids:
+        for user_id in players:
             save_roast(
                 user_id=user_id,
                 kind=kind,

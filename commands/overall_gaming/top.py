@@ -225,7 +225,7 @@ async def handle_top(
                 f"{format_duration(winner_seconds)}",
                 f"Cel mai jucat joc: {winner_top_game}",
             ],
-            user_ids=[winner_id],
+            players={winner_id: winner_name},
             level=winner_level,
             fallback=(
                 "Ai băgat program complet la gaming "

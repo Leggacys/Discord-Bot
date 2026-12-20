@@ -201,7 +201,10 @@ class MilestonePoller:
                 f"timpul ăsta. {TONES[hours]}"
             ),
             facts=lines,
-            user_ids=[member.id for member in group],
+            players={
+                member.id: member.display_name
+                for member in group
+            },
             level=level,
             fallback=(
                 "Am notat în carnețel. Puteai face ceva util, "

@@ -130,7 +130,7 @@ class RecapPoller:
                     "a făcut de fapt."
                 ),
                 facts=[*facts.lines, f"Calcul gata făcut: {goal}"],
-                user_ids=[member.id],
+                players={member.id: member.display_name},
                 level=levels[member.id],
                 fallback=f"{goal}. Dar a fost mai important meciul.",
                 special_angles=facts.angles,

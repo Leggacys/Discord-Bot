@@ -27,6 +27,40 @@ class RoastSetting(Base):
     )
 
 
+class RoastFact(Base):
+    """Something true about a user that roasts may use."""
+
+    __tablename__ = "roast_facts"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    discord_user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        index=True,
+    )
+
+    added_by: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+    )
+
+    fact: Mapped[str] = mapped_column(
+        String(200),
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+
+
 class RoastLog(Base):
     """Past roasts, used as memory and to never send an event twice."""
 

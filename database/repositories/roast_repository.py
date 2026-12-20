@@ -1,10 +1,13 @@
-from sqlalchemy import inspect, select
+from sqlalchemy import func, inspect, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from database.database import SessionLocal, engine
-from database.models.roast_model import RoastLog, RoastSetting
+from database.models.roast_model import RoastFact, RoastLog, RoastSetting
 
 DEFAULT_LEVEL = "normal"
+
+# Facts kept per person.
+MAX_FACTS = 10
 
 
 def roast_tables_exist() -> bool:
@@ -48,6 +51,66 @@ def set_roast_level(user_id: int, level: str) -> None:
             )
         )
         session.commit()
+
+
+def add_roast_fact(
+    *,
+    user_id: int,
+    added_by: int,
+    fact: str,
+) -> bool:
+    """Returns False if the user already has MAX_FACTS facts."""
+    with SessionLocal() as session:
+        count = session.scalar(
+            select(func.count(RoastFact.id))
+            .where(RoastFact.discord_user_id == user_id)
+        )
+
+        if count >= MAX_FACTS:
+            return False
+
+        session.add(
+            RoastFact(
+                discord_user_id=user_id,
+                added_by=added_by,
+                fact=fact,
+            )
+        )
+        session.commit()
+
+        return True
+
+
+def list_roast_facts(user_id: int) -> list[RoastFact]:
+    with SessionLocal() as session:
+        return list(
+            session.scalars(
+                select(RoastFact)
+                .where(RoastFact.discord_user_id == user_id)
+                .order_by(RoastFact.id)
+            )
+        )
+
+
+def remove_roast_fact(
+    *,
+    fact_id: int,
+    requested_by: int,
+) -> bool:
+    """Only the person a fact is about, or its author, may remove it."""
+    with SessionLocal() as session:
+        fact = session.get(RoastFact, fact_id)
+
+        if fact is None or requested_by not in (
+            fact.discord_user_id,
+            fact.added_by,
+        ):
+            return False
+
+        session.delete(fact)
+        session.commit()
+
+        return True
 
 
 def claim_event(

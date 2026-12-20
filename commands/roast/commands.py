@@ -2,6 +2,11 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from commands.roast.facts import (
+    handle_fact_add,
+    handle_fact_list,
+    handle_fact_remove,
+)
 from database.repositories.roast_repository import set_roast_level
 
 
@@ -28,7 +33,13 @@ async def save_level(
 class RoastCommand(commands.Cog):
     roast = app_commands.Group(
         name="roast",
-        description="Choose how hard the bot roasts you.",
+        description="Roast settings and material.",
+    )
+
+    fact = app_commands.Group(
+        name="fact",
+        description="True things the bot can use in roasts.",
+        parent=roast,
     )
 
     def __init__(
@@ -75,6 +86,76 @@ class RoastCommand(commands.Cog):
             level.value,
             f"✅ Roast level set to **{level.name}**.",
         )
+
+    @fact.command(
+        name="add",
+        description="Give the bot something true to roast a friend with.",
+    )
+    @app_commands.describe(
+        member="Who it is about",
+        text="Habits, famous fails, things they always say",
+    )
+    async def fact_add(
+        self,
+        interaction: discord.Interaction,
+        member: discord.Member,
+        text: app_commands.Range[str, 3, 200],
+    ):
+        await handle_fact_add(
+            interaction,
+            member,
+            text,
+        )
+
+    @fact.command(
+        name="list",
+        description="Show facts about you, or the ones you added.",
+    )
+    @app_commands.describe(
+        member="Leave empty to see facts about you",
+    )
+    async def fact_list(
+        self,
+        interaction: discord.Interaction,
+        member: discord.Member | None = None,
+    ):
+        await handle_fact_list(
+            interaction,
+            member,
+        )
+
+    @fact.command(
+        name="remove",
+        description="Remove a fact about you or added by you.",
+    )
+    @app_commands.describe(
+        number="Number shown by /roast fact list",
+    )
+    async def fact_remove(
+        self,
+        interaction: discord.Interaction,
+        number: int,
+    ):
+        await handle_fact_remove(
+            interaction,
+            number,
+        )
+
+    async def cog_app_command_error(
+        self,
+        interaction: discord.Interaction,
+        error: app_commands.AppCommandError,
+    ):
+        print(
+            f"Roast command failed: {error!r}",
+            flush=True,
+        )
+
+        if not interaction.response.is_done():
+            await interaction.response.send_message(
+                "❌ Something went wrong. Nothing was changed.",
+                ephemeral=True,
+            )
 
 
 async def setup(
