@@ -203,7 +203,7 @@ async def handle_top(
     )[winner_id]
 
     if winner_level == "off":
-        roast = "Carnețelul e închis pentru acest jucător."
+        roast = "Clientul ăsta nu e pe caiet."
     else:
         roast = await create_roast(
             kind="top",

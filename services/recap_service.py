@@ -107,7 +107,7 @@ class RecapPoller:
             return
 
         embed = discord.Embed(
-            title="📓 Carnețelul lui Nea Sandu — raportul de ieri",
+            title="📓 Caietul de datorii al lui Vasile — consumația de ieri",
             colour=discord.Colour.dark_gold(),
         )
 
@@ -157,7 +157,7 @@ class RecapPoller:
             )
 
         embed.set_footer(
-            text="Între 05:00 și 05:00. Nu vrei în carnețel? /roast off"
+            text="Între 05:00 și 05:00. Nu vrei pe caiet? /roast off"
         )
 
         # Mentions inside an embed do not notify anyone.

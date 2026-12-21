@@ -186,7 +186,7 @@ class MilestoneTests(RoastTest):
         self.play(1, 61)
         self.write.side_effect = RuntimeError("openai")
         await self.check(self.poller(Member(1)))
-        self.assertIn("carnețel", self.send.await_args.args[0])
+        self.assertIn("caiet", self.send.await_args.args[0])
         self.assertEqual(repo.get_recent_roasts([1]), [])
 
 
@@ -579,7 +579,7 @@ class RoasterTests(RoastTest):
                     task="t", facts=[], level="soft", angle="a", previous=[]
                 )
         self.assertEqual(text, "ok")
-        self.assertIn("Nea Sandu", sent["instructions"])
+        self.assertIn("Vasile Barmanul", sent["instructions"])
         for part in ("TASK", "- FACT", "Blând", "ANGLE", "- OLD"):
             self.assertIn(part, sent["input"])
 

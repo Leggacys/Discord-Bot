@@ -12,11 +12,24 @@ from services.roast_service import write_roast
 
 ANGLES = {
     "game": "Fă mișto de ceva specific jocului pe care îl joacă.",
-    "notebook": "Citește verdictul ca pe o notă din carnețelul tău.",
-    "furniture": "Povestește din perspectiva scaunului, mouse-ului sau PC-ului.",
-    "documentary": "Comentează ca într-un documentar despre natură.",
-    "future": "Imaginează-ți cum povestește asta nepoților peste 40 de ani.",
-    "official": "Formulează ca un act oficial absurd de la primărie.",
+    "tab": "Fă-i nota de plată: orele jucate sunt consumația lui de azi.",
+    "last_round": (
+        "Ia-l peste picior cu «ultima și plec», ca pe clientul care zice "
+        "asta de la prânz."
+    ),
+    "drunk": (
+        "Compară-l cu bețivul din colțul crâșmei, care iese mai bine la "
+        "comparație."
+    ),
+    "banc": (
+        "Spune-o ca pe un banc scurt de crâșmă, inventat acum, în care "
+        "personajul e el și poanta e viața lui."
+    ),
+    "proverb": (
+        "Strică un proverb sau o vorbă românească știută de toți, ca să i "
+        "se potrivească."
+    ),
+    "closing": "E ora închiderii: dă-l afară din crâșmă și trimite-l la treabă.",
     "applause": (
         "Prefă-te uimit și felicită-l ironic pentru încă niște ore jucate, "
         "apoi «ce surpriză» că nimic altceva nu s-a schimbat."
@@ -37,11 +50,11 @@ SPECIAL_ANGLES = {
 
 CALLBACK = (
     "Fă o trimitere scurtă la una dintre glumele tale recente, "
-    "ca un unchi care nu uită, dar cu o poantă nouă."
+    "ca un barman care ține minte tot, dar cu o poantă nouă."
 )
 
 COMPLIMENT = (
-    "Azi ești neobișnuit de mândru: fă-i un compliment, "
+    "Azi ești neobișnuit de mândru de clientul tău: fă-i un compliment, "
     "dar otrăvește-l la final."
 )
 
@@ -65,6 +78,9 @@ SHAME_STYLES = [
     "Pune-l față în față cu ce-și spune singur că vrea și arată-i că "
     "minte. Termină cu cât de sărac rămâne așa.",
     "Vorbește ca și cum ai fi renunțat la el și nici nu te mai miri.",
+    "Citește-i din caietul de datorii: orele de joc într-o parte, ce a "
+    "realizat în cealaltă. Coloana a doua e goală.",
+    "Compară-l cu bețivii crâșmei: până și ei s-au dus azi la muncă.",
     "Felicită-l ironic pentru recordul de ore, apoi spune-i cine îl "
     "depășește între timp: toți ceilalți.",
 ]

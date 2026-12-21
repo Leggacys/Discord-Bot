@@ -23,13 +23,13 @@ PUBG matches, and roasts people in Romanian.
 | `/gaming strikes` | How often each person was the weekly degenerate |
 | `/gaming limit set`, `show`, `remove` | Daily limit, with a DM when you reach it |
 | `/roast off`, `/roast level` | Turn roasts off or set how hard they are |
-| `/roast fact add`, `list`, `remove` | True things Nea Sandu may use about someone |
+| `/roast fact add`, `list`, `remove` | True things Vasile may use about someone |
 | `/steamlink` | Link a Steam account |
 | `/pubg add_player`, `players`, `stats`, `leaderboard` | PUBG tracking |
 
 ## Roasts
 
-Nea Sandu, the disappointed uncle, comments after 1, 2 and 4 hours of play in
+Vasile, the barman tired of his regulars, comments after 1, 2 and 4 hours of play in
 a day, when a session ends, and in a recap of the previous day at 10:00. He
 remembers recent jokes so he does not repeat them.
 

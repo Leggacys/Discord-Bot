@@ -27,9 +27,12 @@ MILESTONE_HOURS = [1, 2, 4]
 GROUP_SECONDS = 10 * 60
 
 TONES = {
-    1: "Ton ușor: abia a început, dar tu deja ai scos carnețelul.",
-    2: "Ton dezamăgit: te așteptai la asta, dar tot doare.",
-    4: "Ton dramatic: e o tragedie în mai multe acte.",
+    1: "Ton ușor: e primul rând, dar tu deja ai deschis caietul de datorii.",
+    2: "Ton sătul: a zis că stă puțin și uite-l tot la tejghea.",
+    4: (
+        "Ton de barman care refuză să-l mai servească: a jucat enorm, "
+        "ajunge pe ziua de azi. Fă-l de râs în fața crâșmei."
+    ),
 }
 
 
@@ -327,7 +330,7 @@ class MilestonePoller:
             },
             level=level,
             fallback=(
-                "Am notat în carnețel. Puteai face ceva util, "
+                "Am trecut-o pe caiet. Puteai face ceva util, "
                 "dar văd că avem alte priorități."
             ),
             special_angles=angles,
