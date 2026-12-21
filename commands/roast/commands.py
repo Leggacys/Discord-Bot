@@ -75,7 +75,7 @@ class RoastCommand(commands.Cog):
             app_commands.Choice(name="Normal", value="normal"),
             app_commands.Choice(name="Brutal", value="brutal"),
             app_commands.Choice(
-                name="Shame (first game of the day and every hour)",
+                name="Shame (always personal, from the first game of the day)",
                 value="shame",
             ),
         ]

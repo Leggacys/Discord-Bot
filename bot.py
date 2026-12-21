@@ -10,10 +10,6 @@ from database.repositories.game_session_repository import (
     stop_session,
 )
 
-from events.session_roast import (
-    queue_finished_session,
-)
-
 from services.pubg_service import (
     PubgMatchPoller,
     get_pubg_config,
@@ -292,29 +288,9 @@ async def on_presence_update(
             flush=True,
         )
 
-        duration_seconds = stop_session(
+        stop_session(
             discord_user_id=after.id,
             game_name=game,
-        )
-
-        if duration_seconds is None:
-            continue
-
-        if not SESSION_ROAST_CHANNEL_ID:
-            print(
-                "Session roast skipped: "
-                "SESSION_ROAST_CHANNEL_ID is not configured.",
-                flush=True,
-            )
-            continue
-
-        await queue_finished_session(
-            bot,
-            user_id=after.id,
-            username=after.display_name,
-            game_name=game,
-            duration_seconds=duration_seconds,
-            channel_id=SESSION_ROAST_CHANNEL_ID,
         )
 
 

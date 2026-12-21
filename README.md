@@ -29,8 +29,8 @@ PUBG matches, and roasts people in Romanian.
 
 ## Roasts
 
-Vasile, the barman tired of his regulars, comments after 1, 2 and 4 hours of play in
-a day, when a session ends, and in a recap of the previous day at 10:00. He
+Vasile, the barman tired of his regulars, comments after every full hour of play in
+a day, and in a recap of the previous day at 10:00. He
 remembers recent jokes so he does not repeat them.
 
 Every Monday at 12:00, last week's top player gets the role
@@ -41,7 +41,7 @@ A fact that starts with `Scop:` is what the person wants from life. It is used
 in most jokes about them.
 
 `/roast level` Shame is for people who want to play less: he calls them out on
-the first game of the day and after every hour, always using their own facts.
+the first game of the day too, and always uses their own facts.
 
 Run `alembic upgrade head` when updating. Without it, milestone roasts and the
 recap stay off, and `/roast` cannot save settings.

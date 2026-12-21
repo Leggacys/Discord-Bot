@@ -21,8 +21,6 @@ from services.roaster import create_roast, ping_only, softest_level
 from services.session_sync_service import get_live_games
 from services.steam_live import get_block_games, is_ready
 
-MILESTONE_HOURS = [1, 2, 4]
-
 # Friends this close to the same milestone share one message.
 GROUP_SECONDS = 10 * 60
 
@@ -36,21 +34,9 @@ TONES = {
 }
 
 
-def reached_milestone(
-    seconds: float,
-    level: str = "normal",
-) -> int | None:
-    # People who asked to be shamed hear about every single hour.
-    if level == "shame":
-        return int(seconds // 3600) or None
-
-    reached = [
-        hours
-        for hours in MILESTONE_HOURS
-        if seconds >= hours * 3600
-    ]
-
-    return max(reached, default=None)
+def reached_milestone(seconds: float) -> int | None:
+    """Full hours played today, or None during the first hour."""
+    return int(seconds // 3600) or None
 
 
 def for_hours(options: dict, hours: int):
@@ -60,9 +46,9 @@ def for_hours(options: dict, hours: int):
 
 class MilestonePoller:
     """
-    Roast people while they play, after 1, 2 and 4 hours in a day.
+    Roast people while they play, after every full hour in a day.
 
-    At the "shame" level it is the first game of the day and every hour.
+    At the "shame" level the first game of the day is called out too.
     """
 
     def __init__(self, bot: discord.Client, channel_id: int):
@@ -177,10 +163,7 @@ class MilestonePoller:
         }
 
         for member, seconds in played.items():
-            hours = reached_milestone(
-                seconds,
-                levels[member.id],
-            )
+            hours = reached_milestone(seconds)
 
             if hours is None:
                 continue
@@ -197,8 +180,7 @@ class MilestonePoller:
                     friend is not member
                     and playing[friend] & playing[member]
                     and reached_milestone(
-                        friend_seconds + GROUP_SECONDS,
-                        levels[friend.id],
+                        friend_seconds + GROUP_SECONDS
                     ) == hours
                 ):
                     friend_log_id = self.claim(friend.id, day, hours)

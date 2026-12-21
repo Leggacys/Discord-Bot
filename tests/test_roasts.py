@@ -24,7 +24,7 @@ from database.database import Base, SessionLocal, engine
 from database.repositories import roast_repository as repo
 from database.repositories.game_session_repository import ensure_user
 from database.repositories.user_repository import set_daily_gaming_limit
-from events import everyone_roast, session_roast
+from events import everyone_roast
 from services import (
     milestone_service,
     recap_service,
@@ -148,11 +148,26 @@ class MilestoneTests(RoastTest):
         await self.check(self.poller(member))
         self.send.assert_not_awaited()
 
-    async def test_only_the_highest_milestone_is_sent(self):
+    async def test_only_the_latest_hour_is_sent(self):
         self.play(1, 300)
         await self.check(self.poller(Member(1)))
         self.send.assert_awaited_once()
-        self.assertIn("4h", self.write.call_args.kwargs["task"])
+        self.assertIn("5h", self.write.call_args.kwargs["task"])
+
+    async def test_every_hour_is_announced_at_every_level(self):
+        for user_id, level in enumerate(("normal", "shame"), start=1):
+            repo.set_roast_level(user_id, level)
+            poller = self.poller(Member(user_id))
+            for hours in (1, 2, 3, 5):
+                with SessionLocal() as session:
+                    session.query(models.GameSession).delete()
+                    session.commit()
+                self.play(user_id, hours * 60 + 1)
+                await self.check(poller)
+                await self.check(poller)
+            self.assertEqual(self.send.await_count, 4)
+            self.assertIn("5h", self.write.call_args.kwargs["task"])
+            self.assertEqual(self.write.call_args.kwargs["level"], level)
 
     async def test_silent_cases(self):
         self.play(1, 59)
@@ -218,18 +233,6 @@ class ShameTests(RoastTest):
     async def test_restart_while_playing_is_not_a_new_game(self):
         await self.check()
         self.send.assert_not_awaited()
-
-    async def test_every_hour_is_announced(self):
-        for hours in (1, 2, 3, 5):
-            with SessionLocal() as session:
-                session.query(models.GameSession).delete()
-                session.commit()
-            self.play(1, hours * 60 + 1)
-            await self.check()
-            await self.check()
-        self.assertEqual(self.send.await_count, 4)
-        self.assertIn("5h", self.write.call_args.kwargs["task"])
-        self.assertEqual(self.write.call_args.kwargs["level"], "shame")
 
     async def test_other_levels_are_not_called_out_on_start(self):
         repo.set_roast_level(1, "brutal")
@@ -585,18 +588,6 @@ class RoasterTests(RoastTest):
 
 
 class TagTests(RoastTest):
-    async def test_session_roast_tags_each_player_once(self):
-        sessions = [
-            {
-                "user_id": user_id, "username": "a", "game_name": "X",
-                "duration_seconds": 60, "channel_id": 1,
-            }
-            for user_id in (1, 1, 2)
-        ]
-        await session_roast._send_roast(self.bot(), sessions)
-        self.assertIn("<@1> <@2>", self.send.await_args.args[0])
-        self.assertEqual(self.pinged(), [1, 2])
-
     async def test_everyone_roast_tags_the_author(self):
         message = NS(
             author=NS(id=77, bot=False, display_name="a"),
@@ -819,13 +810,6 @@ class SettingTests(RoastTest):
 
     async def test_opted_out_users_are_left_alone(self):
         repo.set_roast_level(1, "off")
-        session = {
-            "user_id": 1, "username": "a", "game_name": "X",
-            "duration_seconds": 60, "channel_id": 1,
-        }
-        await session_roast._send_roast(self.bot(), [session])
-        self.send.assert_not_awaited()
-
         message = NS(
             author=NS(id=1, bot=False, display_name="a"),
             channel=NS(id=everyone_roast.WATCH_CHANNEL_ID),

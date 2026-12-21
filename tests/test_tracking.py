@@ -23,8 +23,7 @@ from database.repositories.steam_repository import (
     set_user_steam_id,
     upsert_tracking_state,
 )
-from events import session_roast
-from services import limit_service, roaster, steam_service
+from services import limit_service, steam_service
 from services.periods import get_period, split_by_local_hour
 from services.session_sync_service import SessionSyncPoller
 
@@ -209,38 +208,6 @@ class PeriodTests(unittest.TestCase):
         add_session_to_days(days, start, end)
         self.assertEqual(list(days.values()), [3600, 3600])
         self.assertEqual(calculate_late_night_seconds(start, end), 7200)
-
-
-class RoastTests(unittest.IsolatedAsyncioTestCase):
-    async def test_fallback_and_sessions_queued_during_a_roast(self):
-        channel = NS(send=AsyncMock())
-        bot = NS(get_channel=lambda _: channel)
-
-        async def queue(name):
-            await session_roast.queue_finished_session(
-                bot, user_id=1, username=name, game_name="X", duration_seconds=60, channel_id=1
-            )
-
-        async def send(text, **_):
-            sent.append(text)
-            if len(sent) == 1:
-                await queue("second")
-
-        sent = []
-        channel.send = send
-        with (
-            patch.object(session_roast, "BATCH_SECONDS", 0),
-            patch.object(
-                roaster,
-                "write_roast",
-                side_effect=RuntimeError("openai"),
-            ),
-        ):
-            await queue("first")
-            await session_roast.batch_task
-        self.assertEqual(len(sent), 2)
-        self.assertIn("first", sent[0])
-        self.assertIn("second", sent[1])
 
 
 class LimitTests(unittest.IsolatedAsyncioTestCase):
