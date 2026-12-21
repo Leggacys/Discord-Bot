@@ -37,6 +37,9 @@ Every Monday at 12:00, last week's top player gets the role
 "Degeneratul săptămânii" and one strike. The bot creates the role by itself,
 but it needs the **Manage Roles** permission.
 
+A fact that starts with `Scop:` is what the person wants from life. It is used
+in most jokes about them.
+
 `/roast level` Shame is for people who want to play less: he calls them out on
 the first game of the day and after every hour, always using their own facts.
 

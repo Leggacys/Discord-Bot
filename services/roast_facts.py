@@ -13,18 +13,14 @@ from services.periods import LOCAL_TZ, get_period, split_by_local_hour
 
 STREAK_DAYS = 14
 
-# Approximate hours needed: EU minimum for basic medical training, usual
-# estimate for B2 English, EASA minimum for a private pilot licence, and
-# practical lessons for a Romanian category B driving licence.
+# Approximate hours needed: usual estimate for B2 English, EASA minimum for a
+# private pilot licence, and practical lessons for a Romanian category B
+# driving licence.
 LONG_GOALS = [
-    (5500, "cele 5.500 de ore minime de pregătire ale unui medic"),
     (600, "cele aproximativ 600 de ore pentru engleză la nivel B2"),
     (45, "cele 45 de ore minime de zbor pentru licența de pilot privat"),
     (30, "cele 30 de ore de condus de la școala de șoferi"),
 ]
-
-# The doctor joke is the favourite, so it comes up more often.
-GOAL_WEIGHTS = [3, 1, 1, 1]
 
 USEFUL_THINGS = {
     1: [
@@ -76,10 +72,7 @@ def time_to_goal(goal_hours: float, hours_per_day: float) -> str:
 
 
 def describe_goal(seconds: float) -> str:
-    goal_hours, label = random.choices(
-        LONG_GOALS,
-        weights=GOAL_WEIGHTS,
-    )[0]
+    goal_hours, label = random.choice(LONG_GOALS)
 
     return (
         "Dacă ar investi zilnic atâta timp cât a jucat, "

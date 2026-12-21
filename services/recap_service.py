@@ -14,7 +14,7 @@ from database.repositories.roast_repository import (
 )
 from services.periods import LOCAL_TZ, local_time
 from services.roast_facts import build_player_facts, describe_goal
-from services.roaster import create_roast, ping_only
+from services.roaster import create_roast, has_goal, ping_only
 
 # The recap covers 05:00 to 05:00, so a late night belongs to its evening.
 DAY_START_HOUR = 5
@@ -119,17 +119,26 @@ class RecapPoller:
                 end=end,
                 now=now,
             )
+            own_goal = has_goal(member.id)
             goal = describe_goal(seconds)
 
             roast = await create_roast(
                 kind="recap",
                 task=(
                     "Scrie verdictul pentru ziua de IERI a jucătorului. "
-                    "Construiește gluma în jurul calculului din date: ce ar "
-                    "fi putut deveni sau învăța cu timpul ăsta, față de ce "
-                    "a făcut de fapt."
+                    + (
+                        "Construiește gluma în jurul scopului lui în viață: "
+                        "cât s-a apropiat de el ieri, față de cât a jucat."
+                        if own_goal
+                        else "Construiește gluma în jurul calculului din "
+                        "date: ce ar fi putut învăța cu timpul ăsta, față "
+                        "de ce a făcut de fapt."
+                    )
                 ),
-                facts=[*facts.lines, f"Calcul gata făcut: {goal}"],
+                facts=[
+                    *facts.lines,
+                    *([] if own_goal else [f"Calcul gata făcut: {goal}"]),
+                ],
                 players={member.id: member.display_name},
                 level=levels[member.id],
                 fallback=f"{goal}. Dar a fost mai important meciul.",

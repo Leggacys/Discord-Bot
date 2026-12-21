@@ -61,8 +61,12 @@ COMPLIMENT = (
 PERSONAL = (
     "Lovește unde doare: construiește toată gluma în jurul contextului "
     "personal și leagă-l de ce a jucat. Cât mai specific, ca o glumă pe "
-    "care o înțelege doar gașca."
+    "care o înțelege doar gașca. Dacă are un scop în viață, arată-i cât de "
+    "departe îl ține jocul de el."
 )
+
+# A fact starting with this is what the person wants from life.
+GOAL_PREFIX = "scop:"
 
 # How often a joke is built around a personal fact, when there is one.
 PERSONAL_CHANCE = 0.6
@@ -139,20 +143,60 @@ def pick_angle(
     return name, options[name]
 
 
+def split_goals(user_id: int) -> tuple[list[str], list[str]]:
+    """Return (life goals, other facts) of a user."""
+    goals, others = [], []
+
+    for item in list_roast_facts(user_id):
+        if item.fact.lower().startswith(GOAL_PREFIX):
+            goals.append(item.fact[len(GOAL_PREFIX):].strip())
+        else:
+            others.append(item.fact)
+
+    return goals, others
+
+
+def has_goal(user_id: int) -> bool:
+    try:
+        return bool(split_goals(user_id)[0])
+    except Exception as exc:
+        print(
+            f"Roast facts unavailable: {type(exc).__name__}",
+            flush=True,
+        )
+        return False
+
+
 def pick_personal_facts(players: dict[int, str]) -> list[str]:
-    """A few random facts, so the same one is not used every time."""
-    per_player = 2 if len(players) == 1 else 1
+    """
+    A few random facts, so the same one is not used every time.
+
+    One person's life goal is always included. In a group everyone gets a
+    single line, or the joke has too much to say.
+    """
     lines = []
 
     try:
         for user_id, name in players.items():
-            facts = [item.fact for item in list_roast_facts(user_id)]
-
-            lines.extend(
+            goals, others = split_goals(user_id)
+            goal_lines = [
+                f"Scopul în viață al lui {name}: {goal}" for goal in goals
+            ]
+            other_lines = [
                 f"Context personal adevărat despre {name}: {fact}"
-                for fact in random.sample(
-                    facts,
-                    min(per_player, len(facts)),
+                for fact in others
+            ]
+
+            if len(players) > 1:
+                options = goal_lines + other_lines
+                lines.extend(random.sample(options, min(1, len(options))))
+                continue
+
+            lines.extend(random.sample(goal_lines, min(1, len(goal_lines))))
+            lines.extend(
+                random.sample(
+                    other_lines,
+                    min(1 if goal_lines else 2, len(other_lines)),
                 )
             )
     except Exception as exc:

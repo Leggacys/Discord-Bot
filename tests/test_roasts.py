@@ -774,6 +774,32 @@ class PersonalRoastTests(RoastTest):
         facts = (await self.make({1: "Ana", 2: "Dan", 3: "Ion"}))["facts"]
         self.assertEqual(len(facts), 3)
 
+    async def test_life_goal_is_always_used(self):
+        self.add(1, "A", "B", "Scop: să aibă o firmă", "C")
+        for _ in range(10):
+            facts = (await self.make({1: "Ana"}))["facts"]
+            self.assertEqual(len(facts), 3)
+            self.assertEqual(
+                facts[1], "Scopul în viață al lui Ana: să aibă o firmă"
+            )
+        self.add(2, "scop: x")
+        self.assertEqual(len((await self.make({1: "A", 2: "B"}))["facts"]), 3)
+
+    async def test_recap_uses_the_life_goal(self):
+        self.add(1, "Scop: să aibă o firmă")
+        for user_id in (1, 2):
+            self.play(user_id, 100)
+        poller = recap_service.RecapPoller(
+            self.bot(Member(1, None), Member(2, None)), 1
+        )
+        await self.run_check(recap_service, poller, RecapTests.MORNING)
+        for call in self.write.call_args_list:
+            facts = "\n".join(call.kwargs["facts"])
+            has_goal = "să aibă o firmă" in facts
+            self.assertNotEqual(has_goal, "Calcul gata făcut" in facts)
+            self.assertEqual(has_goal, "scopului" in call.kwargs["task"])
+            self.assertNotIn("medic", facts)
+
     async def test_without_facts_nothing_changes(self):
         with patch.object(roaster, "PERSONAL_CHANCE", 1):
             sent = await self.make({1: "Ana"})

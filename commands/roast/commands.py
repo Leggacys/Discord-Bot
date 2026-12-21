@@ -97,7 +97,7 @@ class RoastCommand(commands.Cog):
     )
     @app_commands.describe(
         member="Who it is about",
-        text="Habits, famous fails, things they always say",
+        text="Habits, famous fails. Start with 'Scop:' for what they want from life",
     )
     async def fact_add(
         self,
